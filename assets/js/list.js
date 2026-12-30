@@ -1,4 +1,4 @@
-/* ============ 片库 / 搜索 / 筛选 ============ */
+/* ============ 片库 / 搜索 / 筛选（翻页不迷路版） ============ */
 (() => {
   const P = new URLSearchParams(location.search);
   const S = {
@@ -11,7 +11,7 @@
     page: Math.max(1, parseInt(P.get('page') || '1', 10) || 1),
   };
   const PER = 30;
-  let raw = [];
+  let raw = [], pagesTotal = 1;
 
   CB.chrome(S.tab === 'all' ? 'latest' : S.tab);
 
@@ -29,10 +29,8 @@
     if (S.q) {
       const idx = await CB.index();
       raw = idx.map(x => ({ id: x.i, name: x.n, type: x.t, year: x.y, area: x.a, remarks: x.r, pic: x.p, _tab: x.k, score: '' }));
-      // 用更完整的模糊匹配（含地区 / 年份数字）
       const q = S.q.trim().toLowerCase();
       raw = raw.filter(x => `${x.name} ${x.type} ${x.area} ${x.year}`.toLowerCase().includes(q));
-      // 精确标题优先
       raw.sort((a, b) => (b.name.toLowerCase() === q) - (a.name.toLowerCase() === q));
       return;
     }
@@ -64,7 +62,9 @@
   }
 
   function buildFilters() {
-    if (S.q || S.tab === 'fav') { $('#filters').hidden = true; $('#sorts').style.display = 'none'; return; }
+    if (S.q || S.tab === 'fav') {
+      $('#filters').hidden = true; $('#foldBtn').style.display = 'none'; $('#sorts').style.display = 'none'; return;
+    }
     const t = counts('type'), y = counts('year'), a = counts('area');
     const mk = (m, cur, key, limit) => {
       const arr = [...m.entries()].sort((p, q) => q[1] - p[1]).slice(0, limit).map(e => e[0]);
@@ -82,6 +82,15 @@
     $('#fYear').querySelector('.opts').innerHTML = mk(y, S.year, 'year', 12);
     $('#fArea').querySelector('.opts').innerHTML = mk(a, S.area, 'area', 14);
     $('#filters').hidden = false;
+    // 手机端默认收起（已有筛选条件时自动展开）
+    if (innerWidth <= 760) {
+      $('#filters').classList.toggle('open', !!(S.type || S.year || S.area));
+      $('#foldBtn').textContent = $('#filters').classList.contains('open') ? '收起筛选 ▴' : '筛选条件 ▾';
+    }
+    $('#foldBtn').onclick = () => {
+      const open = $('#filters').classList.toggle('open');
+      $('#foldBtn').textContent = open ? '收起筛选 ▴' : '筛选条件 ▾';
+    };
     $('#sorts').querySelectorAll('a').forEach(a => {
       const n = new URLSearchParams(location.search); n.set('sort', a.dataset.sort); n.delete('page');
       a.href = 'list.html?' + n.toString();
@@ -105,6 +114,7 @@
     const list = apply();
     const total = list.length;
     const pages = Math.max(1, Math.ceil(total / PER));
+    pagesTotal = pages;
     S.page = Math.min(S.page, pages);
     const slice = list.slice((S.page - 1) * PER, S.page * PER);
 
@@ -119,32 +129,61 @@
         <p>${S.q ? '换个关键词试试，比如片名的一部分、演员名字或「动作」' : '点开任意影片，在播放页点「收藏」即可加入'}</p>
         <p style="margin-top:16px"><a class="btn btn-ghost" href="list.html?tab=latest">去逛逛最新上线</a></p></div>`;
       $('#pager').innerHTML = '';
+      $('#floatPager').classList.remove('on');
       return;
     }
 
     $('#grid').innerHTML = slice.map(it => CB.card(it)).join('');
     renderPager(pages, total);
+    renderFloatPager();
   }
+
+  const pageUrl = p => {
+    const n = new URLSearchParams(location.search); n.set('page', p);
+    return 'list.html?' + n.toString();
+  };
 
   function renderPager(pages, total) {
     if (pages <= 1) { $('#pager').innerHTML = ''; return; }
-    const url = p => {
-      const n = new URLSearchParams(location.search); n.set('page', p);
-      return 'list.html?' + n.toString();
-    };
     const cur = S.page, out = [];
-    out.push(`<a class="${cur === 1 ? 'dis' : ''}" href="${url(Math.max(1, cur - 1))}">上一页</a>`);
+    out.push(`<a class="${cur === 1 ? 'dis' : ''}" href="${pageUrl(Math.max(1, cur - 1))}">上一页</a>`);
     const set = new Set([1, pages, cur, cur - 1, cur + 1, cur - 2, cur + 2]);
     const arr = [...set].filter(p => p >= 1 && p <= pages).sort((a, b) => a - b);
     let prev = 0;
     for (const p of arr) {
-      if (p - prev > 1) out.push('<span style="color:#6d778a">…</span>');
-      out.push(p === cur ? `<b>${p}</b>` : `<a href="${url(p)}">${p}</a>`);
+      if (p - prev > 1) out.push('<span style="color:var(--txt-3)">…</span>');
+      out.push(p === cur ? `<b>${p}</b>` : `<a href="${pageUrl(p)}">${p}</a>`);
       prev = p;
     }
-    out.push(`<a class="${cur === pages ? 'dis' : ''}" href="${url(Math.min(pages, cur + 1))}">下一页</a>`);
+    out.push(`<a class="${cur === pages ? 'dis' : ''}" href="${pageUrl(Math.min(pages, cur + 1))}">下一页</a>`);
+    out.push(`<span class="jump">共 ${pages} 页 · 跳至 <input id="pgJump" type="number" min="1" max="${pages}" value="${cur}"> 页</span>`);
     $('#pager').innerHTML = out.join('');
+    const j = $('#pgJump');
+    j.onkeydown = e => {
+      if (e.key !== 'Enter') return;
+      const p = Math.max(1, Math.min(pages, parseInt(j.value, 10) || 1));
+      location.href = pageUrl(p);
+    };
   }
+
+  /* ---------- 底部悬浮翻页：不用先滚到底 ---------- */
+  function renderFloatPager() {
+    const fp = $('#floatPager');
+    if (pagesTotal <= 1) { fp.classList.remove('on'); return; }
+    const cur = S.page, pages = pagesTotal;
+    fp.innerHTML = `
+      <a class="${cur === 1 ? 'dis' : ''}" href="${pageUrl(Math.max(1, cur - 1))}">上一页</a>
+      <span class="fp-cur">${cur} / ${pages}</span>
+      <a class="${cur === pages ? 'dis' : ''}" href="${pageUrl(Math.min(pages, cur + 1))}">下一页</a>`;
+  }
+
+  addEventListener('scroll', () => {
+    const fp = $('#floatPager');
+    if (pagesTotal <= 1) return;
+    const pagerTop = $('#pager').getBoundingClientRect().top + scrollY;
+    const show = scrollY > 700 && scrollY + innerHeight < pagerTop + 60;
+    fp.classList.toggle('on', show);
+  }, { passive: true });
 
   /* ---------- 启动 ---------- */
   (async () => {
@@ -157,5 +196,12 @@
     }
     buildFilters();
     render();
+    // 翻到第 2 页以后，把视线拉回列表开头（不是整页最顶）
+    if (S.page > 1) {
+      requestAnimationFrame(() => {
+        const y = $('#listTop').getBoundingClientRect().top + scrollY - 74;
+        scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+      });
+    }
   })();
 })();
