@@ -8,12 +8,13 @@
 <script>(function(){try{var k=localStorage.getItem('cb_theme');k=k?JSON.parse(k):'night';var ok=['night','black','navy','green','light'];if(ok.indexOf(k)<0)k='night';document.documentElement.dataset.theme=k;var m=document.querySelector('meta[name=theme-color]');if(m)m.content={night:'#0b0d14',black:'#000000',navy:'#0b1732',green:'#132019',light:'#f2f4f9'}[k];}catch(e){}})();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff4d67'/%3E%3Cpath d='M7 5h2v14H7zM15 5h2v14h-2zM10 5h4v14h-4z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/app.css">
+<link rel="stylesheet" href="assets/css/cast.css">
 </head>
 <body>
 
 <div class="pl-top">
   <div class="pl-stage paused" id="stage">
-    <video id="v" playsinline preload="metadata"></video>
+    <video id="v" playsinline preload="metadata" x-webkit-airplay="allow"></video>
 
     <button class="pbig" id="bigPlay" aria-label="播放">
       <svg viewBox="0 0 24 24"><path d="M6 3.5v17a1 1 0 0 0 1.53.85l13-8.5a1 1 0 0 0 0-1.7l-13-8.5A1 1 0 0 0 6 3.5z"/></svg>
@@ -21,7 +22,7 @@
 
     <div class="pl-err" id="err">
       <b id="errT">播放失败</b>
-      <p id="errP">该视频源可能已失效，或所在 CDN 未开启跨域（CORS），浏览器拒绝加载。可以换线路、复制地址到 VLC 打开，或配置代理后重试。</p>
+      <p id="errP">该视频源可能已失效，或所在 CDN 未开启跳域（CORS），浏览器拒绝加载。可以换线路、复制地址到 VLC 打开，或配置代理后重试。</p>
       <code id="errU"></code>
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px">
         <button class="btn btn-main btn-sm" id="errNext">换一条线路</button>
@@ -72,6 +73,11 @@
         </button>
       </div>
     </div>
+
+    <button class="cast-chip" id="bCast" title="投屏到电视">
+      <svg class="stroke" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M2.5 20.5h2M2.5 17.5a3 3 0 0 1 3 3M2.5 14a6.5 6.5 0 0 1 6.5 6.5"/></svg>
+      <span>投屏</span>
+    </button>
   </div>
 </div>
 
@@ -147,8 +153,19 @@
   </div>
 </div>
 
+<div class="modal" id="castModal">
+  <div class="modal-c cast-c">
+    <h3>投屏到电视</h3>
+    <p id="castNow">当前：—</p>
+    <div class="cast-list" id="castList"></div>
+    <p class="cast-note">列表里没有你的电视？<b>iPhone</b> 打开控制中心 →「屏幕镜像」；<b>安卓</b>用系统「无线投屏 / 智慧投屏 / 多屏互动」把整屏放到电视，本站播放器也能一起投过去。</p>
+    <div class="row"><button class="btn btn-ghost btn-sm" id="castClose">关闭</button></div>
+  </div>
+</div>
+
 <script src="assets/js/core.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" onerror="window.__noHls=1"></script>
 <script src="assets/js/play.js"></script>
+<script src="assets/js/cast.js"></script>
 </body>
 </html>
