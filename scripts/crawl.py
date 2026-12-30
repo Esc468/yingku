@@ -1,68 +1,82 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-影视数据抓取器（苹果CMS v10 采集接口）
-生成 data/*.json，供纯静态站点直接读取，无需任何后端 / 无需跨域。
+Multi-source crawler for maccms-v10 (苹果CMS) APIs.
 
-用法:  python3 scripts/crawl.py            # 全量抓取
-       python3 scripts/crawl.py --quick    # 每类只抓 1 页（调试用）
+Output: data/*.json, consumed by a pure static site (no backend, no CORS).
+
+  python3 scripts/crawl.py               # full run
+  python3 scripts/crawl.py --quick       # 1 page per type (debug)
+  python3 scripts/crawl.py --out /tmp/d  # write elsewhere (dry run)
 """
-import json, os, re, sys, time, random, argparse
+import json, os, re, time, random, argparse
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-# 数据源（可替换为任意苹果CMS v10 接口）
+# source list: (tag, api base, group). Same group = mirror, only first working one is used.
 SOURCES = [
-    "https://api.wujinapi.me/api.php/provide/vod/",
-    "https://www.mdzyapi.com/api.php/provide/vod/",
+    ("wujin",   "https://api.wujinapi.com/api.php/provide/vod/", "wujin"),
+    ("wujin2",  "https://api.wujinapi.me/api.php/provide/vod/",  "wujin"),
+    ("guangsu", "https://api.guangsuapi.com/api.php/provide/vod/", "guangsu"),
+    ("mdzy",    "https://www.mdzyapi.com/api.php/provide/vod/", "mdzy"),
+    ("ffzy",    "https://api.ffzyapi.com/api.php/provide/vod/", "ffzy"),
 ]
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 
-# 抓取计划：tab -> (分类id列表, 每个分类抓几页)
-PLAN = {
-    "latest": (None, 12),                       # 全站最新
-    "movie":  ([6, 7, 8, 9, 10, 11, 12, 21, 32, 33, 34, 35, 36, 60], 2),
-    "tv":     ([13, 14, 15, 16, 22, 23, 24, 37, 61], 3),
-    "anime":  ([29, 30, 31, 42, 43, 33], 3),
-    "show":   ([25, 26, 27, 28, 64], 3),
-    "drama":  ([54, 55, 56, 57, 58, 59, 63], 3),
-    "mv":     ([44], 3),
-}
-LIMIT = {  # 每个 tab 保留多少条
-    "latest": 180, "movie": 220, "tv": 180, "anime": 160,
-    "show": 110, "drama": 180, "mv": 60,
-}
-# 需要屏蔽的成人 / 擦边分类
-BLOCK_IDS = {20, 47, 48, 49, 50, 51, 52, 62}
-MAX_EP = 120       # 每条线路最多保留的剧集数（体积控制）
-MAX_LINE = 4       # 每条影片最多保留的线路数（多播放源）
-DATA_VER = 2       # 数据格式版本：2 = 剧集用 ["名称","地址"] 紧凑数组
+# type-name -> tab; first match wins. Order matters: 剧情片 must hit movie, not tv.
+TAB_RULES = [
+    ("mv",    ["演唱会", "音乐", "MV", "现场", "歌友", "舞台"]),
+    ("drama", ["短剧", "爽剧", "女频", "总裁", "重生", "穿越", "脑洞"]),
+    ("anime", ["动漫", "动画", "国漫", "番剧", "漫剧"]),
+    ("show",  ["综艺", "真人秀", "脱口秀", "访谈", "晚会"]),
+    ("movie", ["电影", "片", "Netflix", "邵氏", "纪录片"]),
+    ("tv",    ["剧", "电视", "连续", "美剧", "韩剧", "日剧", "泰剧"]),
+]
+BLOCK_KW = ["伦理", "三级", "里番", "写真", "两性", "擦边", "情色", "成人", "福利",
+            "体育", "足球", "篮球", "台球", "赛事", "预告", "解说", "资讯", "公告",
+            "头条", "其他赛事", "短片"]
 
+# normalize category names so chips stay clean
+TYPE_ALIAS = {
+    "记录片": "纪录片",
+    "电影片": "电影", "电视剧": "连续剧",
+    "动漫电影": "动画电影", "中国动漫": "国产动漫", "日本动漫": "日韩动漫",
+    "大陆剧": "国产剧", "港台剧": "香港剧", "港澳剧": "香港剧",
+    "韩剧": "韩国剧", "日剧": "日本剧", "泰剧": "泰国剧",
+    "大陆综艺": "内地综艺", "Netflix自制剧": "Netflix剧",
+    "AI漫剧": "漫剧", "年代穿越": "穿越", "穿越年代": "穿越",
+    "言情总裁": "总裁", "重生民国": "重生",
+}
+
+PAGES = {"movie": 3, "tv": 3, "anime": 3, "show": 2, "drama": 3, "mv": 2}
+LIMIT = {"latest": 200, "movie": 260, "tv": 200, "anime": 180,
+         "show": 100, "drama": 200, "mv": 80}
+EP_CAP = {"show": 40, "anime": 60, "tv": 60, "drama": 100, "movie": 1, "mv": 1}
+KEEP_RATIO = 0.55   # keep old file when new result is < 55% of it
+MAX_EP = 120        # max episodes per line
+MAX_LINE = 4        # max lines per title
+DATA_VER = 2        # v2: episodes as [name,url]
+
+TABS = ("latest", "movie", "tv", "anime", "show", "drama", "mv")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data")
 
 
-def fetch(params, tries=3, api=None):
-    """api 为空时依次尝试 SOURCES 里的多个源"""
-    last = None
-    pool = [api] if api else SOURCES
-    for base in pool:
-      for i in range(tries):
+def api_get(base, params, tries=2, timeout=18):
+    for i in range(tries):
         url = base + "?" + urlencode(params)
         try:
             req = Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urlopen(req, timeout=20) as r:
-                raw = r.read().decode("utf-8", "ignore")
-            data = json.loads(raw)
-            if isinstance(data, dict) and data.get("list"):
-                return data
-        except Exception as e:  # noqa
-            last = e
-        time.sleep(1.2 + i * 1.5 + random.random())
-    sys.stderr.write(f"[warn] fail {params}: {last}\n")
+            with urlopen(req, timeout=timeout) as r:
+                d = json.loads(r.read().decode("utf-8", "ignore"))
+            if isinstance(d, dict):
+                return d
+        except Exception:
+            pass
+        time.sleep(0.6 + i * 1.2 + random.random())
     return None
 
 
@@ -71,57 +85,70 @@ def clean(txt, limit=180):
         return ""
     txt = re.sub(r"<[^>]+>", "", str(txt))
     txt = re.sub(r"&[a-z]+;", " ", txt)
-    txt = re.sub(r"\s+", " ", txt).strip()
-    return txt[:limit]
+    return re.sub(r"\s+", " ", txt).strip()[:limit]
 
 
-def parse_plays(vod):
-    """解析播放源 -> [{from, n, urls:[["名称","地址"]]}]，保留多条线路做备用源"""
+def tab_of(type_name):
+    for kw in BLOCK_KW:
+        if kw in type_name:
+            return None
+    for tab, kws in TAB_RULES:
+        for kw in kws:
+            if kw in type_name:
+                return tab
+    return None
+
+
+def parse_plays(vod, max_ep=MAX_EP):
     froms = [x.strip() for x in str(vod.get("vod_play_from") or "").split("$$$") if x.strip()]
     groups = [x for x in str(vod.get("vod_play_url") or "").split("$$$")]
     out, seen_sig = [], set()
     for idx, g in enumerate(groups):
-        urls = []
-        seen_u = set()
+        urls, seen_u = [], set()
         for part in g.split("#"):
             if "$" not in part:
                 continue
             name, _, link = part.partition("$")
             link = link.strip()
-            if not link or not link.startswith("http") or link in seen_u:
+            if not link.startswith("http") or link in seen_u:
                 continue
             seen_u.add(link)
             urls.append([clean(name, 24) or f"第{len(urls)+1}集", link])
-            if len(urls) >= MAX_EP:
+            if len(urls) >= max_ep:
                 break
         if not urls:
             continue
-        # 同一部片常有内容完全相同的重复线路，按首集地址去重
         sig = urls[0][1]
         if sig in seen_sig:
             continue
         seen_sig.add(sig)
-        label = froms[idx] if idx < len(froms) else f"源{idx+1}"
-        out.append({"from": label, "n": len(urls), "urls": urls})
+        out.append({"from": froms[idx] if idx < len(froms) else f"源{idx+1}",
+                    "n": len(urls), "urls": urls})
     return out[:MAX_LINE]
 
 
 def slim(vod):
-    tid = int(vod.get("type_id") or 0)
-    if tid in BLOCK_IDS:
+    tn = clean(vod.get("type_name"), 20)
+    tn = TYPE_ALIAS.get(tn, tn)
+    tab = tab_of(tn)
+    if not tab:
         return None
-    plays = parse_plays(vod)
+    plays = parse_plays(vod, EP_CAP.get(tab, MAX_EP))
     if not plays:
         return None
-    item = {
-        "id": vod.get("vod_id"),
-        "name": clean(vod.get("vod_name"), 60),
-        "pic": vod.get("vod_pic") or vod.get("vod_pic_thumb") or "",
+    pic = vod.get("vod_pic") or vod.get("vod_pic_thumb") or ""
+    name = clean(vod.get("vod_name"), 60)
+    if not name:
+        return None
+    return {
+        "id": str(vod.get("vod_id")),
+        "name": name,
+        "pic": pic if str(pic).startswith("http") else "",
         "remarks": clean(vod.get("vod_remarks"), 20),
         "year": str(vod.get("vod_year") or ""),
         "area": clean(vod.get("vod_area"), 12),
-        "tid": tid,
-        "type": clean(vod.get("type_name"), 16),
+        "tid": int(vod.get("type_id") or 0),
+        "type": tn,
         "score": str(vod.get("vod_score") or ""),
         "time": str(vod.get("vod_time") or ""),
         "total": vod.get("vod_total") or 0,
@@ -129,156 +156,181 @@ def slim(vod):
         "director": clean(vod.get("vod_director"), 40),
         "blurb": clean(vod.get("vod_blurb") or vod.get("vod_content"), 120),
         "src": plays,
+        "_tab": tab,
     }
-    if not item["pic"].startswith("http"):
-        item["pic"] = ""
-    return item
 
 
-def crawl_tab(tab, cats, pages):
+def key_of(it):
+    k = re.sub(r"[\s\-—:：·,，.。!！?？'\"()（）\[\]【】]", "", it["name"]).lower()
+    return k + "|" + (it.get("year") or "")
+
+
+def merge(bucket, it):
+    """same title across sources: union lines, keep the richer metadata"""
+    k = key_of(it)
+    cur = bucket.get(k)
+    if not cur:
+        bucket[k] = it
+        return
+    have = {s["urls"][0][1] for s in cur.get("src", [])}
+    for s in it.get("src", []):
+        if len(cur["src"]) >= MAX_LINE:
+            break
+        if s["urls"][0][1] in have:
+            continue
+        have.add(s["urls"][0][1])
+        cur["src"].append(s)
+    for f in ("pic", "blurb", "actor", "director", "area", "score", "remarks", "year"):
+        if not cur.get(f) and it.get(f):
+            cur[f] = it[f]
+    if len(it.get("blurb") or "") > len(cur.get("blurb") or ""):
+        cur["blurb"] = it["blurb"]
+    try:
+        cur["total"] = max(int(cur.get("total") or 0), int(it.get("total") or 0))
+    except Exception:
+        pass
+
+
+def discover(base):
+    d = api_get(base, {"ac": "list"})
+    out = []
+    for c in (d or {}).get("class") or []:
+        try:
+            out.append((int(c.get("type_id")), clean(c.get("type_name"), 20)))
+        except Exception:
+            pass
+    return out
+
+
+def crawl_source(tag, base, quick=False):
+    classes = discover(base)
+    if not classes:
+        print(f"[skip] {tag}: no class list")
+        return {}
     tasks = []
-    if cats is None:
-        tasks = [{"ac": "detail", "pg": p} for p in range(1, pages + 1)]
-    else:
-        for c in cats:
-            for p in range(1, pages + 1):
-                tasks.append({"ac": "detail", "t": c, "pg": p})
-    items, seen = [], set()
+    for tid, tn in classes:
+        tab = tab_of(TYPE_ALIAS.get(tn, tn))
+        if not tab:
+            continue
+        for p in range(1, (1 if quick else PAGES.get(tab, 2)) + 1):
+            tasks.append((tid, p))
 
     def work(t):
-        d = fetch(t)
-        if not d:
-            return []
-        res = []
-        for v in d.get("list") or []:
-            it = slim(v)
-            if it:
-                res.append(it)
-        return res
+        tid, pg = t
+        d = api_get(base, {"ac": "detail", "t": tid, "pg": pg})
+        return [x for x in (slim(v) for v in (d or {}).get("list") or []) if x]
 
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    got = {}
+    with ThreadPoolExecutor(max_workers=6) as ex:
         for batch in ex.map(work, tasks):
             for it in batch:
-                if it["id"] in seen:
-                    continue
-                seen.add(it["id"])
-                items.append(it)
-    items.sort(key=lambda x: x["time"], reverse=True)
-    return items[:LIMIT.get(tab, 150)]
+                got.setdefault(it["_tab"], []).append(it)
+    print(f"[{tag}] types={len(classes)} req={len(tasks)} got={sum(len(v) for v in got.values())}")
+    return got
 
 
-ALT_API = "https://www.mdzyapi.com/api.php/provide/vod/"
+def dump(path, tab, items, cats=None):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"v": DATA_VER, "tab": tab, "count": len(items),
+                   "updated": time.strftime("%Y-%m-%d %H:%M"),
+                   "cats": cats or {}, "items": items},
+                  f, ensure_ascii=False, separators=(",", ":"))
 
 
-def add_alt_sources(tabs_data):
-    """给只有单线路的条目补一条备用线路（按片名匹配第二源），提升播放成功率"""
-    pool = {}
-    for pg in range(1, 16):
-        d = fetch({"ac": "detail", "pg": pg}, api=ALT_API)
-        if not d:
-            break
-        for v in d.get("list") or []:
-            nm = re.sub(r"\s+", "", str(v.get("vod_name") or ""))
-            if nm and nm not in pool:
-                plays = parse_plays(v)
-                if plays and len(plays[0]["urls"]) <= 60:
-                    pool[nm] = plays[0]
-        time.sleep(0.3)
-    added = 0
-    for tab, items in tabs_data.items():
-        for it in items:
-            if len(it["src"]) >= 2 or added >= 220:
-                continue
-            k = re.sub(r"\s+", "", it["name"])
-            if k in pool and pool[k]["n"] == it["src"][0]["n"]:
-                it["src"].append(dict(pool[k], from_="mdzy"))
-                added += 1
-    print(f"[alt] 追加备用线路 {added} 条")
-    return added
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--quick", action="store_true")
-    args = ap.parse_args()
-    os.makedirs(OUT, exist_ok=True)
-    summary = {}
-    for tab, (cats, pages) in PLAN.items():
-        if args.quick:
-            pages = 1
-        t0 = time.time()
-        items = crawl_tab(tab, cats, pages)
-        # 首条作为封面/推荐候选
-        path = os.path.join(OUT, f"{tab}.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"v": DATA_VER, "tab": tab, "count": len(items), "updated": time.strftime("%Y-%m-%d %H:%M"), "items": items},
-                      f, ensure_ascii=False, separators=(",", ":"))
-        kb = os.path.getsize(path) / 1024
-        summary[tab] = (len(items), round(kb, 1))
-        print(f"{tab:7s} {len(items):4d} 条  {kb:7.1f} KB  {time.time()-t0:5.1f}s")
-    # MV / 音乐现场聚合：从全站数据中捞音乐类内容补进 mv
-    import glob
-    seen, extra = set(), []
-    mv_path = os.path.join(OUT, "mv.json")
-    if os.path.exists(mv_path):
-        base = json.load(open(mv_path, encoding="utf-8"))
-        for it in base["items"]:
-            seen.add(it["id"]); extra.append(it)
-    KW = ("演唱会", "音乐", "MV", "现场", "巡演", "巡回", "歌", "舞台")
-    for fp in glob.glob(os.path.join(OUT, "*.json")):
-        if fp.endswith(("mv.json", "meta.json", "search.json")):
+def build(quick=False, out_dir=None):
+    out = out_dir or OUT
+    os.makedirs(out, exist_ok=True)
+    per_tab, used, groups = {}, [], set()
+    for tag, base, group in SOURCES:
+        if group in groups:
+            print(f"[skip] {tag}: same source as a working one")
             continue
         try:
-            d = json.load(open(fp, encoding="utf-8"))
-        except Exception:
+            got = crawl_source(tag, base, quick)
+        except Exception as e:  # noqa
+            print(f"[warn] {tag}: {e}")
+            got = {}
+        if not got:
             continue
-        for it in d.get("items", []):
-            if it["id"] in seen:
-                continue
-            blob = (it["name"] + it["type"] + (it.get("blurb") or ""))
-            if any(k in blob for k in KW):
-                seen.add(it["id"]); extra.append(it)
-    extra.sort(key=lambda x: x["time"], reverse=True)
-    extra = extra[:LIMIT["mv"]]
-    json.dump({"v": DATA_VER, "tab": "mv", "count": len(extra), "updated": time.strftime("%Y-%m-%d %H:%M"), "items": extra},
-              open(mv_path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    summary["mv"] = (len(extra), round(os.path.getsize(mv_path) / 1024, 1))
-    print(f"{'mv(聚合)':7s} {len(extra):4d} 条  {summary['mv'][1]:7.1f} KB")
+        used.append(tag)
+        groups.add(group)
+        for tab, items in got.items():
+            b = per_tab.setdefault(tab, {})
+            for it in items:
+                merge(b, it)
+        time.sleep(0.3)
 
-    # 生成轻量搜索索引（约 80B/条），供搜索与「随便看看」秒开
-    idx, seen_ids = [], set()
-    for tab in PLAN:
-        fp = os.path.join(OUT, f"{tab}.json")
+    result = {}
+    for tab, bucket in per_tab.items():
+        items = list(bucket.values())
+        for it in items:
+            it.pop("_tab", None)
+        items.sort(key=lambda x: x.get("time") or "", reverse=True)
+        result[tab] = items
+
+    pool = {}
+    for tab in result:
+        for it in result[tab]:
+            merge(pool, json.loads(json.dumps(it, ensure_ascii=False)))
+    result["latest"] = sorted(pool.values(), key=lambda x: x.get("time") or "", reverse=True)
+
+    summary = {}
+    for tab in TABS:
+        items = (result.get(tab) or [])[:LIMIT.get(tab, 200)]
+        path = os.path.join(out, f"{tab}.json")
+        old = 0
+        if os.path.exists(path):
+            try:
+                old = int(json.load(open(path, encoding="utf-8")).get("count") or 0)
+            except Exception:
+                old = 0
+        if old and len(items) < old * KEEP_RATIO:
+            print(f"[keep] {tab}: new {len(items)} < old {old}*{KEEP_RATIO}, keep old file")
+            summary[tab] = old
+            continue
+        cats = {}
+        for it in items:
+            cats[it["type"]] = cats.get(it["type"], 0) + 1
+        cats = dict(sorted(cats.items(), key=lambda x: -x[1])[:18])
+        dump(path, tab, items, cats)
+        summary[tab] = len(items)
+        print(f"{tab:7s} {len(items):4d} items {os.path.getsize(path)/1024:8.1f} KB  cats={len(cats)}")
+
+    idx, seen = [], set()
+    for tab in TABS:
+        fp = os.path.join(out, f"{tab}.json")
         if not os.path.exists(fp):
             continue
         for it in json.load(open(fp, encoding="utf-8")).get("items", []):
-            if it["id"] in seen_ids:
+            if it["id"] in seen:
                 continue
-            seen_ids.add(it["id"])
+            seen.add(it["id"])
             idx.append({"i": it["id"], "n": it["name"], "t": it["type"], "y": it["year"],
                         "a": it["area"], "r": it["remarks"], "p": it["pic"], "k": tab})
-    idx.sort(key=lambda x: x["i"], reverse=True)
-    json.dump({"v": DATA_VER, "count": len(idx), "items": idx}, open(os.path.join(OUT, "search.json"), "w", encoding="utf-8"),
-              ensure_ascii=False, separators=(",", ":"))
-    print(f"{'search':7s} {len(idx):4d} 条  {os.path.getsize(os.path.join(OUT,'search.json'))/1024:7.1f} KB")
+    idx.sort(key=lambda x: str(x["i"]), reverse=True)
+    with open(os.path.join(out, "search.json"), "w", encoding="utf-8") as f:
+        json.dump({"v": DATA_VER, "count": len(idx), "items": idx}, f,
+                  ensure_ascii=False, separators=(",", ":"))
+    print(f"search  {len(idx):4d} items")
 
-    # 备用线路合并：重新读回各 tab，补源后再写回
-    tabs_data = {}
-    for tab in PLAN:
-        fp = os.path.join(OUT, f"{tab}.json")
-        if os.path.exists(fp):
-            tabs_data[tab] = json.load(open(fp, encoding="utf-8"))["items"]
-    if add_alt_sources(tabs_data):
-        for tab, items in tabs_data.items():
-            json.dump({"v": DATA_VER, "tab": tab, "count": len(items), "updated": time.strftime("%Y-%m-%d %H:%M"), "items": items},
-                      open(os.path.join(OUT, f"{tab}.json"), "w", encoding="utf-8"),
-                      ensure_ascii=False, separators=(",", ":"))
-
-    with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
-        json.dump({"updated": time.strftime("%Y-%m-%d %H:%M"), "tabs": {k: {"count": v[0]} for k, v in summary.items()}},
+    cats_all = {}
+    for tab in result:
+        if tab == "latest":
+            continue
+        for it in result[tab]:
+            cats_all[it["type"]] = cats_all.get(it["type"], 0) + 1
+    with open(os.path.join(out, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump({"updated": time.strftime("%Y-%m-%d %H:%M"),
+                   "sources": used,
+                   "tabs": {k: {"count": v} for k, v in summary.items()},
+                   "cats": dict(sorted(cats_all.items(), key=lambda x: -x[1]))},
                   f, ensure_ascii=False, indent=2)
-    print("done ->", OUT)
+    print("done ->", out, "| sources:", ", ".join(used) or "none")
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--out", default="")
+    a = ap.parse_args()
+    build(quick=a.quick, out_dir=a.out or None)
