@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 影视数据抓取器（苹果CMS v10 采集接口）
-生成 data/*.json，供纯静态站点直接读取，无需任何后端 / 无需跳域。
+生成 data/*.json，供纯静态站点直接读取，无需任何后端 / 无需跨域。
 
 用法:  python3 scripts/crawl.py            # 全量抓取
        python3 scripts/crawl.py --quick    # 每类只抓 1 页（调试用）
@@ -37,7 +37,9 @@ LIMIT = {  # 每个 tab 保留多少条
 }
 # 需要屏蔽的成人 / 擦边分类
 BLOCK_IDS = {20, 47, 48, 49, 50, 51, 52, 62}
-MAX_EP = 200   # 单条最多保留的剧集数（长综艺/长篇动漫体积控制）
+MAX_EP = 120       # 每条线路最多保留的剧集数（体积控制）
+MAX_LINE = 4       # 每条影片最多保留的线路数（多播放源）
+DATA_VER = 2       # 数据格式版本：2 = 剧集用 ["名称","地址"] 紧凑数组
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data")
@@ -74,24 +76,34 @@ def clean(txt, limit=180):
 
 
 def parse_plays(vod):
-    """解析播放源 -> [{from, urls:[{n,u}]}]"""
-    froms = [x for x in str(vod.get("vod_play_from") or "").split("$$$") if x.strip()]
+    """解析播放源 -> [{from, n, urls:[["名称","地址"]]}]，保留多条线路做备用源"""
+    froms = [x.strip() for x in str(vod.get("vod_play_from") or "").split("$$$") if x.strip()]
     groups = [x for x in str(vod.get("vod_play_url") or "").split("$$$")]
-    out = []
+    out, seen_sig = [], set()
     for idx, g in enumerate(groups):
         urls = []
+        seen_u = set()
         for part in g.split("#"):
             if "$" not in part:
                 continue
             name, _, link = part.partition("$")
             link = link.strip()
-            if not link or not link.startswith("http"):
+            if not link or not link.startswith("http") or link in seen_u:
                 continue
-            urls.append({"n": clean(name, 24) or f"第{len(urls)+1}集", "u": link})
-        if urls:
-            out.append({"from": froms[idx] if idx < len(froms) else f"源{idx+1}",
-                        "n": len(urls), "urls": urls[:MAX_EP]})
-    return out[:2]
+            seen_u.add(link)
+            urls.append([clean(name, 24) or f"第{len(urls)+1}集", link])
+            if len(urls) >= MAX_EP:
+                break
+        if not urls:
+            continue
+        # 同一部片常有内容完全相同的重复线路，按首集地址去重
+        sig = urls[0][1]
+        if sig in seen_sig:
+            continue
+        seen_sig.add(sig)
+        label = froms[idx] if idx < len(froms) else f"源{idx+1}"
+        out.append({"from": label, "n": len(urls), "urls": urls})
+    return out[:MAX_LINE]
 
 
 def slim(vod):
@@ -199,7 +211,7 @@ def main():
         # 首条作为封面/推荐候选
         path = os.path.join(OUT, f"{tab}.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"tab": tab, "count": len(items), "updated": time.strftime("%Y-%m-%d %H:%M"), "items": items},
+            json.dump({"v": DATA_VER, "tab": tab, "count": len(items), "updated": time.strftime("%Y-%m-%d %H:%M"), "items": items},
                       f, ensure_ascii=False, separators=(",", ":"))
         kb = os.path.getsize(path) / 1024
         summary[tab] = (len(items), round(kb, 1))
@@ -228,7 +240,7 @@ def main():
                 seen.add(it["id"]); extra.append(it)
     extra.sort(key=lambda x: x["time"], reverse=True)
     extra = extra[:LIMIT["mv"]]
-    json.dump({"tab": "mv", "count": len(extra), "updated": time.strftime("%Y-%m-%d %H:%M"), "items": extra},
+    json.dump({"v": DATA_VER, "tab": "mv", "count": len(extra), "updated": time.strftime("%Y-%m-%d %H:%M"), "items": extra},
               open(mv_path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     summary["mv"] = (len(extra), round(os.path.getsize(mv_path) / 1024, 1))
     print(f"{'mv(聚合)':7s} {len(extra):4d} 条  {summary['mv'][1]:7.1f} KB")
@@ -246,7 +258,7 @@ def main():
             idx.append({"i": it["id"], "n": it["name"], "t": it["type"], "y": it["year"],
                         "a": it["area"], "r": it["remarks"], "p": it["pic"], "k": tab})
     idx.sort(key=lambda x: x["i"], reverse=True)
-    json.dump({"count": len(idx), "items": idx}, open(os.path.join(OUT, "search.json"), "w", encoding="utf-8"),
+    json.dump({"v": DATA_VER, "count": len(idx), "items": idx}, open(os.path.join(OUT, "search.json"), "w", encoding="utf-8"),
               ensure_ascii=False, separators=(",", ":"))
     print(f"{'search':7s} {len(idx):4d} 条  {os.path.getsize(os.path.join(OUT,'search.json'))/1024:7.1f} KB")
 
@@ -258,7 +270,7 @@ def main():
             tabs_data[tab] = json.load(open(fp, encoding="utf-8"))["items"]
     if add_alt_sources(tabs_data):
         for tab, items in tabs_data.items():
-            json.dump({"tab": tab, "count": len(items), "updated": time.strftime("%Y-%m-%d %H:%M"), "items": items},
+            json.dump({"v": DATA_VER, "tab": tab, "count": len(items), "updated": time.strftime("%Y-%m-%d %H:%M"), "items": items},
                       open(os.path.join(OUT, f"{tab}.json"), "w", encoding="utf-8"),
                       ensure_ascii=False, separators=(",", ":"))
 
