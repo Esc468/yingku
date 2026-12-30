@@ -388,44 +388,65 @@ section.blk{margin:42px 0}
 .pbig svg{width:26px;height:26px;fill:#fff;margin-left:3px}
 .pl-stage.paused .pbig{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
 .pl-stage:hover.paused .pbig{background:rgba(0,0,0,.55)}
-/* 控制条 */
+/* ===== 控制条（重做：分组 + 大触控区 + 全屏适配） ===== */
 .pctl{
-  position:absolute;left:0;right:0;bottom:0;padding:26px 14px 10px;z-index:5;
-  background:linear-gradient(180deg,transparent,rgba(0,0,0,.62) 45%,rgba(0,0,0,.86));
-  opacity:0;transition:.2s;
+  position:absolute;left:0;right:0;bottom:0;padding:36px 16px 12px;z-index:5;
+  background:linear-gradient(180deg,transparent,rgba(0,0,0,.5) 42%,rgba(0,0,0,.88));
+  opacity:0;transition:opacity .2s;
 }
 .pl-stage:hover .pctl,.pl-stage.show .pctl,.pl-stage.paused .pctl{opacity:1}
+.pl-stage.idle .pctl{opacity:0}
+/* 进度条 */
 .pbar{
-  position:relative;height:5px;border-radius:3px;background:rgba(255,255,255,.22);cursor:pointer;
+  position:relative;height:4px;margin:0 3px;border-radius:3px;background:rgba(255,255,255,.26);cursor:pointer;
   transition:height .15s;touch-action:none;
 }
-.pl-stage .pbar:hover,.pbar.drag{height:9px}
-.pbar .buf{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.34);border-radius:3px;width:0}
+.pl-stage .pbar:hover,.pbar.drag{height:8px}
+.pbar .buf{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.38);border-radius:3px;width:0}
 .pbar .cur{position:absolute;left:0;top:0;bottom:0;background:var(--grad);border-radius:3px;width:0}
-.pbar .knob{position:absolute;top:50%;left:0;width:13px;height:13px;border-radius:50%;background:#fff;
-  transform:translate(-50%,-50%) scale(.75);transition:transform .15s;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.pbar .knob{position:absolute;top:50%;left:0;width:12px;height:12px;border-radius:50%;background:#fff;
+  transform:translate(-50%,-50%) scale(.6);transition:transform .15s;box-shadow:0 2px 8px rgba(0,0,0,.55)}
 .pbar:hover .knob,.pbar.drag .knob{transform:translate(-50%,-50%) scale(1)}
 .ptip{
-  position:absolute;bottom:16px;transform:translateX(-50%);padding:2px 7px;border-radius:6px;
-  background:rgba(0,0,0,.8);color:#fff;font-size:11.5px;white-space:nowrap;pointer-events:none;
+  position:absolute;bottom:18px;transform:translateX(-50%);padding:3px 8px;border-radius:6px;
+  background:rgba(0,0,0,.84);color:#fff;font-size:11.5px;white-space:nowrap;pointer-events:none;
   opacity:0;transition:.15s;
 }
 .pbar:hover .ptip{opacity:1}
-.prow{display:flex;align-items:center;gap:10px;margin-top:8px;color:#fff;font-size:12px}
+/* 按钮行 */
+.prow{display:flex;align-items:center;gap:8px;margin-top:10px;color:#fff;font-size:12px}
 .pbtn{
-  width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;
-  transition:.15s;flex:0 0 auto;white-space:nowrap;
+  width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);
+  transition:background .15s,border-color .15s,transform .1s;flex:0 0 auto;white-space:nowrap;
 }
-.pbtn:hover{background:rgba(255,255,255,.16)}
+.pbtn:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.26)}
+.pbtn:active{transform:scale(.94)}
 .pbtn svg{width:19px;height:19px;fill:#fff}
-#bQual,#bSpeed{display:flex;align-items:center;gap:4px;justify-content:center}
 .pbtn svg.stroke{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ptime{font-variant-numeric:tabular-nums;color:#dfe5ee;letter-spacing:.2px;margin:0 2px;white-space:nowrap;flex:0 0 auto}
-.ptime i{color:rgba(255,255,255,.5);font-style:normal}
+/* 播放键：主按钮 */
+.pb-play{width:46px;height:46px;border-radius:14px;background:var(--grad);border-color:transparent;
+  box-shadow:0 10px 26px -10px rgba(255,77,103,.95)}
+.pb-play:hover{background:var(--grad);filter:brightness(1.12)}
+/* 文字按钮：倍速 / 画质 */
+.pbtn.pb-txt{width:auto;min-width:0;padding:0 11px;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600}
+.pb-txt span{font-size:11.5px;font-weight:500;color:rgba(255,255,255,.7);max-width:62px;overflow:hidden;text-overflow:ellipsis}
+.pb-txt:hover span{color:#fff}
+.ptime{font-variant-numeric:tabular-nums;color:#e9eef7;letter-spacing:.4px;margin:0 4px 0 6px;
+  white-space:nowrap;flex:0 0 auto;font-size:12.5px}
+.ptime i{color:rgba(255,255,255,.42);font-style:normal}
 .pspace{flex:1 1 auto}
+/* 音量：图标 + 悬停展开滑杆 */
+.vol{display:flex;align-items:center;gap:0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:12px}
+.vol .pbtn{background:none;border:0;width:38px;height:38px}
+.vol .pbtn:hover{background:rgba(255,255,255,.14);border-radius:11px}
+.vol input{width:0;opacity:0;transition:.2s;height:3px;appearance:none;background:rgba(255,255,255,.42);border-radius:3px}
+.vol:hover input,.vol.open input{width:64px;opacity:1;margin-right:8px}
+.vol input::-webkit-slider-thumb{appearance:none;width:11px;height:11px;border-radius:50%;background:#fff}
+/* 弹出菜单 */
 .pmenu-wrap{position:relative}
 .pmenu{
-  position:absolute;bottom:46px;right:0;min-width:186px;max-width:240px;padding:6px;border-radius:11px;
+  position:absolute;bottom:52px;right:0;min-width:186px;max-width:240px;padding:6px;border-radius:11px;
   background:rgba(14,16,22,.98);border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 44px -18px #000;
   display:none;
 }
@@ -437,10 +458,27 @@ section.blk{margin:42px 0}
 .pmenu button b{margin-left:auto;font-size:10.5px;color:#8e97a8;font-weight:400}
 .pmenu .hd{font-size:10.5px;color:#8e97a8;padding:5px 9px 3px;letter-spacing:.5px;border:0;background:none;display:block;line-height:1.5}
 .pdot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#39d98a;margin-right:2px}
-.vol{display:flex;align-items:center;gap:6px}
-.vol input{width:0;opacity:0;transition:.2s;height:3px;appearance:none;background:rgba(255,255,255,.35);border-radius:2px}
-.vol:hover input,.vol.open input{width:64px;opacity:1}
-.vol input::-webkit-slider-thumb{appearance:none;width:11px;height:11px;border-radius:50%;background:#fff}
+
+/* ===== 全屏：原生全屏 + 不支持的浏览器（如 iOS）走伪全屏 ===== */
+.pl-stage:fullscreen,.pl-stage:-webkit-full-screen,.pl-stage.pseudo-fs{
+  width:100vw!important;max-width:none!important;max-height:none!important;
+  height:100vh!important;aspect-ratio:auto!important;margin:0;background:#000;
+}
+.pl-stage:-webkit-full-screen{width:100%!important;height:100%!important}
+.pl-stage.pseudo-fs{position:fixed;left:0;top:0;right:0;bottom:0;z-index:96}
+.pl-stage:fullscreen video,.pl-stage:-webkit-full-screen video,.pl-stage.pseudo-fs video{
+  width:100%;height:100%;object-fit:contain;
+}
+.pl-stage:fullscreen .pctl,.pl-stage:-webkit-full-screen .pctl,.pl-stage.pseudo-fs .pctl{
+  padding:70px 30px 22px;opacity:1;
+}
+.pl-stage:fullscreen .pbtn:not(.pb-txt),.pl-stage:-webkit-full-screen .pbtn:not(.pb-txt),.pl-stage.pseudo-fs .pbtn:not(.pb-txt){width:44px;height:44px}
+.pl-stage:fullscreen .pb-play,.pl-stage:-webkit-full-screen .pb-play,.pl-stage.pseudo-fs .pb-play{width:52px;height:52px}
+.pl-stage:fullscreen .pbtn.pb-txt,.pl-stage.pseudo-fs .pbtn.pb-txt{width:auto;height:44px;padding:0 14px;font-size:13px}
+.pl-stage:fullscreen .pbig,.pl-stage.pseudo-fs .pbig{width:92px;height:92px}
+.pl-stage:fullscreen .pbig svg,.pl-stage.pseudo-fs .pbig svg{width:32px;height:32px}
+body.fs-lock{overflow:hidden}
+body.fs-lock .pgbar{z-index:97}
 
 /* 播放失败面板 */
 .pl-err{
@@ -545,19 +583,38 @@ footer{margin:56px 0 0;padding:32px 0 44px;border-top:1px solid var(--line);colo
 .tabs a{padding:8px 15px;border-radius:11px;font-size:14px;color:var(--txt-2);border:1px solid var(--line);white-space:nowrap}
 .tabs a.on{color:var(--txt);background:rgba(var(--w),.1);border-color:var(--line-2);font-weight:600}
 
-/* 手机端：控制条加大触控区 */
+/* 手机端：控制条单行紧凑、大触控区 */
 @media(max-width:760px){
   .pl-stage{max-height:none}
-  .pctl{padding:18px 10px 8px;opacity:1;background:linear-gradient(180deg,transparent,rgba(0,0,0,.5) 40%,rgba(0,0,0,.82))}
-  .pbtn{width:34px;height:32px}
-  .ptime{font-size:11.5px}
-  .prow{gap:2px}
-  #bBack,#bFwd,#bPip,.vol,.pspace{display:none}
-  #bQual,#bSpeed{font-size:11px;padding:0 7px;margin-left:auto}
-  #bSpeed{margin-left:2px}
-  .pmenu{right:0;bottom:42px;min-width:160px}
+  .pctl{padding:16px 8px 8px;opacity:1;background:linear-gradient(180deg,transparent,rgba(0,0,0,.52) 40%,rgba(0,0,0,.88))}
+  .prow{gap:4px;margin-top:8px}
+  .pbtn:not(.pb-txt){width:34px;height:34px;border-radius:10px}
+  .pbtn svg{width:17px;height:17px}
+  .pb-play{width:38px;height:38px;border-radius:11px}
+  .pbtn.pb-txt{width:auto}
+  .pb-txt{padding:0 7px;font-size:11px;gap:3px}
+  .pb-txt span{font-size:10.5px;max-width:52px}
+  .ptime{font-size:11px;margin:0 2px;letter-spacing:.2px}
+  #bPip,.vol{display:none}
+  .pmenu{right:0;bottom:46px;min-width:158px}
   .minibar .wrap,.mb-in{padding:0 12px}
   .mb-info b{max-width:38vw}
   .mb-time{display:none}
   .eps{max-height:260px}
+  /* 手机全屏：伪全屏时控制条更宽松 */
+  .pl-stage:fullscreen .pctl,.pl-stage.pseudo-fs .pctl{padding:40px 14px 16px}
+  .pl-stage:fullscreen .pbtn:not(.pb-txt),.pl-stage.pseudo-fs .pbtn:not(.pb-txt){width:40px;height:40px}
+  .pl-stage:fullscreen .pbtn.pb-txt,.pl-stage.pseudo-fs .pbtn.pb-txt{height:40px;padding:0 7px;gap:3px;font-size:11px}
+  .pl-stage:fullscreen .pbtn.pb-txt span,.pl-stage.pseudo-fs .pbtn.pb-txt span{font-size:10px;max-width:42px}
+  .pl-stage:fullscreen .ptime,.pl-stage.pseudo-fs .ptime{font-size:10.5px;margin:0 1px;letter-spacing:0}
+  .pl-stage:fullscreen .prow,.pl-stage.pseudo-fs .prow{gap:3px}
+  .pl-stage:fullscreen .pb-play,.pl-stage.pseudo-fs .pb-play{width:44px;height:44px}
+}
+
+/* 小屏全屏：只留当前时间，保证全屏按钮不被挤出屏幕 */
+@media(max-width:400px){
+  .pl-stage:fullscreen .ptime i,.pl-stage:fullscreen .ptime #tDur,
+  .pl-stage.pseudo-fs .ptime i,.pl-stage.pseudo-fs .ptime #tDur{display:none}
+  .pl-stage:fullscreen .pbtn.pb-txt,.pl-stage.pseudo-fs .pbtn.pb-txt{padding:0 6px}
+  .pl-stage:fullscreen .pbtn:not(.pb-txt),.pl-stage.pseudo-fs .pbtn:not(.pb-txt){width:38px;height:38px}
 }
