@@ -1,6 +1,7 @@
 name: Build & Deploy
 
 # 每次推送 / 手动触发 / 每 6 小时：先抓最新影视数据，再部署到 GitHub Pages
+# 注意：仓库 Settings → Pages → Source 需选 “GitHub Actions”（只需设一次）。
 on:
   push:
     branches: [main]
@@ -44,10 +45,9 @@ jobs:
           fi
         continue-on-error: true
 
-      - name: Configure Pages
+      - name: Setup Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
+        continue-on-error: true
 
       - uses: actions/upload-pages-artifact@v3
         with:
