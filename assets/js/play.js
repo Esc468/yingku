@@ -39,7 +39,7 @@
     destroy();
     $('#err').classList.add('on');
     $('#errT').textContent = msg || '播放失败';
-    $('#errP').textContent = tip || '该视频源可能已失效，或所在 CDN 未开启跨域（CORS），浏览器拒绝加载。可以换线路、复制地址到 VLC 打开，或配置代理后重试。';
+    $('#errP').textContent = tip || '该视频源可能已失效，或所在 CDN 未开启跨域（CORS），浏览器不会加载该资源。可以换线路、复制地址到 VLC 打开，或配置代理后重试。';
     $('#errU').textContent = url || '';
   }
   const hideErr = () => $('#err').classList.remove('on');
