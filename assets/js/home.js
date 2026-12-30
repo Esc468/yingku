@@ -12,6 +12,18 @@
     ['railMv', 'mv', 14],
   ];
 
+  // 同类型最多连出 cap 部，避免首页被单一题材（如短剧）洗版
+  function mix(list, cap = 3) {
+    const cnt = {}, out = [];
+    for (const x of list) {
+      const t = x.type || '-';
+      if ((cnt[t] || 0) >= cap) continue;
+      cnt[t] = (cnt[t] || 0) + 1;
+      out.push(x);
+    }
+    return out;
+  }
+
   const fill = (el, list, tab, n) => {
     if (!el) return;
     el.innerHTML = list.slice(0, n).map(it => CB.card({ ...it, _tab: tab })).join('')
@@ -22,9 +34,9 @@
   let heroItems = [], hi = 0, timer = null;
 
   function pickHero(list) {
-    // 有简介 + 有海报的优先，取前 6
-    const good = list.filter(x => x.blurb && x.pic).slice(0, 40);
-    return (good.length ? good : list).slice(0, 6);
+    // 有简介 + 有海报的优先，并且类型混搭，取前 6
+    const good = mix(list.filter(x => x.blurb && x.pic), 2).slice(0, 6);
+    return good.length ? good : list.slice(0, 6);
   }
 
   function showHero(i) {
@@ -110,7 +122,7 @@
       const latest = await CB.load('latest');
       heroItems = pickHero(latest).map(it => ({ ...it, _tab: 'latest' }));
       if (heroItems.length) { showHero(0); loop(); }
-      fill(document.getElementById('railLatest'), latest, 'latest', 16);
+      fill(document.getElementById('railLatest'), mix(latest, 3), 'latest', 16);
 
       const rank = latest.filter(x => x.pic).slice(0, 5);
       document.getElementById('heroRank').innerHTML = rank.map((x, i) => {
