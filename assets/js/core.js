@@ -105,8 +105,21 @@ const CB = (() => {
     return { year, area, blurb };
   }
 
+  // 采集站的“更新至20261229期”这类噪音，压缩成“更新中”
+  function fixRemarks(rk) {
+    rk = String(rk || '').trim();
+    // “更新至20261229期 / 更新至第20261229期 / 更新20261229期” → “更新中”
+    if (/(更新(至|到)?\s*第?\s*20\d{5,}\s*期?)/.test(rk)) return '更新中';
+    return rk;
+  }
+  // 只认真实 10 分制评分，采集站偶尔出现 99.9 这种脏数据
+  function realScore(s) {
+    const n = parseFloat(s);
+    return n > 0 && n <= 10 ? n : 0;
+  }
+
   function badgeOf(it) {
-    const rk = String(it.remarks || '').trim();
+    const rk = fixRemarks(it.remarks);
     if (!rk) return '';
     if (/4K|1080|720|HD|蓝光|高清|杜比|超清|TC|枪版/i.test(rk)) return `<span class="badge hd">${esc(rk)}</span>`;
     return `<span class="badge ep">${esc(rk)}</span>`;
@@ -114,7 +127,8 @@ const CB = (() => {
 
   function card(it, o = {}) {
     const href = `play.html?id=${encodeURIComponent(it.id)}&tab=${encodeURIComponent(it._tab || o.tab || 'latest')}`;
-    const sc = parseFloat(it.score) > 0 ? `<span class="badge sc">${parseFloat(it.score).toFixed(1)}</span>` : '';
+    const sv = realScore(it.score);
+    const sc = sv ? `<span class="badge sc">${sv.toFixed(1)}</span>` : '';
     const bd = badgeOf(it);
     const nm = norm(it);
     const sub = [it.type, nm.year, nm.area].filter(Boolean).join(' · ');
@@ -197,6 +211,6 @@ const CB = (() => {
       || (it.a || it.area || '') === q;
   }
 
-  return { TABS, TNAME, esc, qs, ph, pic, load, index, item, card, norm, badgeOf, skeleton, toast, chrome,
+  return { TABS, TNAME, esc, qs, ph, pic, load, index, item, card, norm, badgeOf, fixRemarks, realScore, skeleton, toast, chrome,
            LS, addHistory, isFav, toggleFav, saveProg, getProg, match };
 })();

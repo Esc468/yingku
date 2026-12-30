@@ -12,13 +12,18 @@
     ['railMv', 'mv', 14],
   ];
 
-  // 同类型最多连出 cap 部，避免首页被单一题材（如短剧）洗版
-  function mix(list, cap = 3) {
+  // 短剧题材（采集站的“最新”信息流里几乎全是这些，首页要压一压）
+  const DRAMA_T = new Set(['女频恋爱', '古装仙侠', '现代都市', '年代穿越', '脑洞悬疑',
+    '古装言情', '总裁豪门', '逆袭爽剧', '玄幻仙侠', '都市日常']);
+  const keyOf = x => (DRAMA_T.has(x.type) ? '短剧' : (x.type || '-'));
+
+  // 同 key 最多出 cap 部，避免首页被单一题材洗版
+  function mix(list, cap = 3, key = keyOf) {
     const cnt = {}, out = [];
     for (const x of list) {
-      const t = x.type || '-';
-      if ((cnt[t] || 0) >= cap) continue;
-      cnt[t] = (cnt[t] || 0) + 1;
+      const k = key(x);
+      if ((cnt[k] || 0) >= cap) continue;
+      cnt[k] = (cnt[k] || 0) + 1;
       out.push(x);
     }
     return out;
@@ -33,10 +38,9 @@
   /* ---------- Hero 轮播 ---------- */
   let heroItems = [], hi = 0, timer = null;
 
-  function pickHero(list) {
-    // 有简介 + 有海报的优先，并且类型混搭，取前 6
-    const good = mix(list.filter(x => x.blurb && x.pic), 2).slice(0, 6);
-    return good.length ? good : list.slice(0, 6);
+  function pickHero(pool) {
+    // 从电影 / 剧集 / 动漫 / 综艺里挑有简介有海报的，类型混搭取 6 部
+    return mix(pool.filter(x => x.blurb && x.pic), 2, x => x.type || '-').slice(0, 6);
   }
 
   function showHero(i) {
@@ -57,7 +61,8 @@
     if (nm.year) meta.push(`<span class="chip">${CB.esc(nm.year)}</span>`);
     if (nm.area) meta.push(`<span class="chip">${CB.esc(nm.area)}</span>`);
     if (it.remarks) meta.push(`<span class="chip hot">${CB.esc(it.remarks)}</span>`);
-    if (parseFloat(it.score) > 0) meta.push(`<span class="chip hot">★ ${parseFloat(it.score).toFixed(1)}</span>`);
+    const sv = CB.realScore(it.score);
+    if (sv) meta.push(`<span class="chip hot">★ ${sv.toFixed(1)}</span>`);
     if (it.director) meta.push(`<span class="chip">导演 ${CB.esc(it.director)}</span>`);
     document.getElementById('heroMeta').innerHTML = meta.join('');
     document.getElementById('heroBlurb').textContent = nm.blurb || '暂无简介';
@@ -120,9 +125,7 @@
     renderHis();
     try {
       const latest = await CB.load('latest');
-      heroItems = pickHero(latest).map(it => ({ ...it, _tab: 'latest' }));
-      if (heroItems.length) { showHero(0); loop(); }
-      fill(document.getElementById('railLatest'), mix(latest, 3), 'latest', 16);
+      fill(document.getElementById('railLatest'), mix(latest, 2), 'latest', 16);
 
       const rank = latest.filter(x => x.pic).slice(0, 5);
       document.getElementById('heroRank').innerHTML = rank.map((x, i) => {
@@ -139,6 +142,19 @@
       document.getElementById('heroTitle').textContent = '数据加载失败';
       document.getElementById('heroBlurb').textContent = '请检查 data/latest.json 是否已生成（本地可运行 python3 scripts/crawl.py）。';
     }
+
+    // 首屏大图：优先用电影 / 剧集 / 动漫 / 综艺，观感更像影视站
+    try {
+      const [movie, tv, anime, show] = await Promise.all(['movie', 'tv', 'anime', 'show']
+        .map(t => CB.load(t).then(l => l.slice(0, 30).map(x => ({ ...x, _tab: t }))).catch(() => [])));
+      const flat = [];
+      const maxLen = Math.max(movie.length, tv.length, anime.length, show.length);
+      for (let i = 0; i < maxLen; i++) {
+        [movie, tv, anime, show].forEach(arr => { if (arr[i]) flat.push(arr[i]); });
+      }
+      heroItems = pickHero(flat);
+      if (heroItems.length) { showHero(0); loop(); }
+    } catch (e) { /* 保持占位 */ }
 
     for (const [id, tab, n] of railCfg.slice(1)) {
       const el = document.getElementById(id);
