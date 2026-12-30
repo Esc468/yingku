@@ -39,7 +39,7 @@
     destroy();
     $('#err').classList.add('on');
     $('#errT').textContent = msg || '播放失败';
-    $('#errP').textContent = tip || '该视频源可能已失效，或所在 CDN 未开启跨域（CORS），浏览器拒绝加载。可以换线路、复制地址到 VLC 打开，或配置代理后重试。';
+    $('#errP').textContent = tip || '该视频源可能已失效，或所在 CDN 未开启跨域（CORS），浏览器拒绕加载。可以换线路、复制地址到 VLC 打开，或配置代理后重试。';
     $('#errU').textContent = url || '';
   }
   const hideErr = () => $('#err').classList.remove('on');
@@ -167,7 +167,8 @@
     if (nm.area) meta.push(`<span class="chip">${CB.esc(nm.area)}</span>`);
     if (item.lang) meta.push(`<span class="chip">${CB.esc(item.lang)}</span>`);
     if (item.remarks) meta.push(`<span class="chip hot">${CB.esc(item.remarks)}</span>`);
-    if (parseFloat(item.score) > 0) meta.push(`<span class="chip hot">★ ${parseFloat(item.score).toFixed(1)}</span>`);
+    const sv = CB.realScore(item.score);
+    if (sv) meta.push(`<span class="chip hot">★ ${sv.toFixed(1)}</span>`);
     $('#meta').innerHTML = meta.join('');
 
     const kv = (k, val) => val ? `<div class="kv"><span>${k}</span><b>${CB.esc(val)}</b></div>` : '';
