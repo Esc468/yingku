@@ -4,43 +4,119 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>播放 · 映库 CineBase</title>
-<meta name="theme-color" content="#07080c">
+<meta name="theme-color" content="#0b0d14">
+<script>(function(){try{var k=localStorage.getItem('cb_theme');k=k?JSON.parse(k):'night';var ok=['night','black','navy','green','light'];if(ok.indexOf(k)<0)k='night';document.documentElement.dataset.theme=k;var m=document.querySelector('meta[name=theme-color]');if(m)m.content={night:'#0b0d14',black:'#000000',navy:'#0b1732',green:'#132019',light:'#f2f4f9'}[k];}catch(e){}})();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff4d67'/%3E%3Cpath d='M7 5h2v14H7zM15 5h2v14h-2zM10 5h4v14h-4z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
 
 <div class="pl-top">
-  <div class="pl-stage">
-    <video id="v" controls playsinline preload="metadata"></video>
+  <div class="pl-stage paused" id="stage">
+    <video id="v" playsinline preload="metadata"></video>
+
+    <button class="pbig" id="bigPlay" aria-label="播放">
+      <svg viewBox="0 0 24 24"><path d="M6 3.5v17a1 1 0 0 0 1.53.85l13-8.5a1 1 0 0 0 0-1.7l-13-8.5A1 1 0 0 0 6 3.5z"/></svg>
+    </button>
+
     <div class="pl-err" id="err">
       <b id="errT">播放失败</b>
       <p id="errP">该视频源可能已失效，或所在 CDN 未开启跨域（CORS），浏览器拒绝加载。可以换线路、复制地址到 VLC 打开，或配置代理后重试。</p>
       <code id="errU"></code>
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px">
-        <button class="btn btn-main" id="errNext">换一条线路</button>
-        <button class="btn btn-ghost" id="errCopy">复制地址</button>
-        <button class="btn btn-ghost" id="errOpen">新窗口打开</button>
-        <button class="btn btn-ghost" id="errProxy">设置代理</button>
+        <button class="btn btn-main btn-sm" id="errNext">换一条线路</button>
+        <button class="btn btn-ghost btn-sm" id="errCopy">复制地址</button>
+        <button class="btn btn-ghost btn-sm" id="errOpen">新窗口打开</button>
+        <button class="btn btn-ghost btn-sm" id="errProxy">设置代理</button>
+      </div>
+    </div>
+
+    <div class="pctl" id="pctl">
+      <div class="pbar" id="pbar">
+        <div class="buf" id="pbuf"></div>
+        <div class="cur" id="pcur"></div>
+        <div class="knob" id="pknob"></div>
+        <span class="ptip" id="ptip">0:00</span>
+      </div>
+      <div class="prow">
+        <button class="pbtn" id="bPlay" title="播放 / 暂停（空格）">
+          <svg id="icPlay" viewBox="0 0 24 24"><path d="M6 3.5v17a1 1 0 0 0 1.53.85l13-8.5a1 1 0 0 0 0-1.7l-13-8.5A1 1 0 0 0 6 3.5z"/></svg>
+        </button>
+        <button class="pbtn" id="bBack" title="后退 10 秒（←）">
+          <svg class="stroke" viewBox="0 0 24 24"><path d="M11 5 6 9l5 4"/><path d="M6 9h7a5 5 0 1 1 0 10H9"/><text x="12" y="17" font-size="0" fill="none">10</text></svg>
+        </button>
+        <button class="pbtn" id="bFwd" title="前进 10 秒（→）">
+          <svg class="stroke" viewBox="0 0 24 24"><path d="m13 5 5 4-5 4"/><path d="M18 9h-7a5 5 0 1 0 0 10h4"/></svg>
+        </button>
+        <span class="ptime"><b id="tCur">0:00</b><i> / </i><b id="tDur">0:00</b></span>
+        <button class="pbtn" id="bNextEp" title="下一集（Shift+→）">
+          <svg viewBox="0 0 24 24"><path d="M5 4.5v15a1 1 0 0 0 1.55.83l10-7.5a1 1 0 0 0 0-1.66l-10-7.5A1 1 0 0 0 5 4.5z"/><rect x="18" y="4" width="2.4" height="16" rx="1"/></svg>
+        </button>
+        <div class="pspace"></div>
+        <div class="vol" id="volWrap">
+          <button class="pbtn" id="bMute" title="静音（M）">
+            <svg id="icVol" viewBox="0 0 24 24"><path d="M4 9h3l4-4v14l-4-4H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <input id="vvol" type="range" min="0" max="1" step="0.05" value="1" aria-label="音量">
+        </div>
+        <div class="pmenu-wrap">
+          <button class="pbtn" id="bQual" style="width:auto;padding:0 9px;font-size:12px">画质 <span id="qLab">自动</span></button>
+          <div class="pmenu" id="mQual"></div>
+        </div>
+        <div class="pmenu-wrap">
+          <button class="pbtn" id="bSpeed" style="width:auto;padding:0 9px;font-size:12px">倍速 <span id="sLab">1.0</span></button>
+          <div class="pmenu" id="mSpeed"></div>
+        </div>
+        <button class="pbtn" id="bPip" title="画中画">
+          <svg class="stroke" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="7" height="6" rx="1" fill="#fff" stroke="none"/></svg>
+        </button>
+        <button class="pbtn" id="bFull" title="全屏（F）">
+          <svg class="stroke" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
       </div>
     </div>
   </div>
 </div>
 
-<main class="wrap" style="padding-top:22px">
+<div class="minibar" id="mini">
+  <div class="mb-in">
+    <button class="mb-btn" id="mbPlay" aria-label="播放/暂停">
+      <svg id="mbIc" viewBox="0 0 24 24"><path d="M6 3.5v17a1 1 0 0 0 1.53.85l13-8.5a1 1 0 0 0 0-1.7l-13-8.5A1 1 0 0 0 6 3.5z"/></svg>
+    </button>
+    <div class="mb-info"><b id="mbName">—</b><span id="mbEp"></span></div>
+    <div class="mb-prog" id="mbProg"><i id="mbCur"></i></div>
+    <span class="mb-time" id="mbTime">0:00</span>
+    <button class="mb-btn" id="mbBack" title="回到播放器" aria-label="回到播放器">
+      <svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+  </div>
+</div>
+
+<main class="wrap" style="padding-top:20px">
   <div class="pl-main">
     <div>
       <h1 class="pl-h1" id="t">加载中…</h1>
       <div class="pl-meta" id="meta"></div>
       <div class="pl-acts">
-        <button class="btn btn-main" id="btnFav">收藏</button>
-        <button class="btn btn-ghost" id="btnShare">复制本页链接</button>
-        <button class="btn btn-ghost" id="btnPrev">上一集</button>
-        <button class="btn btn-ghost" id="btnNext">下一集</button>
+        <button class="btn btn-main btn-sm" id="btnFav">收藏</button>
+        <button class="btn btn-ghost btn-sm" id="btnShare">复制本页链接</button>
+        <button class="btn btn-ghost btn-sm" id="btnPrev">上一集</button>
+        <button class="btn btn-ghost btn-sm" id="btnNext">下一集</button>
+        <button class="btn btn-ghost btn-sm" id="btnAddSrc">+ 添加我的源</button>
       </div>
 
       <div id="srcWrap">
+        <div class="sect-hd">
+          <h3>播放线路</h3><span class="c" id="srcCount"></span>
+        </div>
         <div class="src-bar" id="srcBar"></div>
+        <div class="sect-hd">
+          <h3 id="epTitle">选集</h3><span class="c" id="epCount"></span>
+          <div class="r">
+            <button class="btn btn-ghost btn-sm" id="epPrev">上一集</button>
+            <button class="btn btn-ghost btn-sm" id="epNext">下一集</button>
+          </div>
+        </div>
         <div class="eps" id="eps"></div>
       </div>
     </div>
@@ -58,6 +134,21 @@
     <div class="rail" id="rel"></div>
   </section>
 </main>
+
+<div class="modal" id="modal">
+  <div class="modal-c">
+    <h3>添加 / 更新我的播放源</h3>
+    <p>粘贴你自己的 m3u8 或 mp4 地址，支持多集：每行一条，可写成 <b>第01集$https://…</b>；不写集名则自动编号。此源只保存在你的浏览器里，可随时删改。</p>
+    <label>源名称（如「我的高清源」）</label>
+    <input id="mName" placeholder="我的源">
+    <label>播放地址（每行一条）</label>
+    <textarea id="mUrls" rows="5" placeholder="https://example.com/a.m3u8&#10;第02集$https://example.com/b.m3u8"></textarea>
+    <div class="row">
+      <button class="btn btn-ghost btn-sm" id="mCancel">取消</button>
+      <button class="btn btn-main btn-sm" id="mSave">保存并播放</button>
+    </div>
+  </div>
+</div>
 
 <script src="assets/js/core.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" onerror="window.__noHls=1"></script>
