@@ -137,8 +137,10 @@ input{font:inherit}
 .hero-dots b.on{background:#fff;width:38px}
 @media(max-width:760px){
   .hero{height:auto;padding:26px 0 8px}
-  .hero-in{flex-direction:column;align-items:flex-start;gap:18px}
-  .hero-poster{width:132px;flex:0 0 auto;transform:none}
+  .hero-in{flex-direction:column;align-items:center;gap:18px}
+  .hero-tx{width:100%}
+  .hero-poster{width:158px;margin:0 auto;flex:0 0 auto;transform:none}
+  .sr .kbd{display:none}
   .hero-b{-webkit-line-clamp:2}
   .hero-dots{position:static;margin-top:16px}
 }
@@ -178,7 +180,7 @@ section.blk{margin:44px 0}
 @media(max-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:14px 10px}}
 .card{position:relative;display:block;transition:.22s}
 .card-pv{
-  position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;
+  display:block;position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;
   background:linear-gradient(160deg,#1b1e28,#101219);border:1px solid var(--line);
   box-shadow:0 12px 26px -18px #000;
 }
@@ -204,6 +206,7 @@ section.blk{margin:44px 0}
 }
 .badge{
   font-size:10.5px;line-height:1.5;padding:2px 7px;border-radius:6px;font-weight:600;white-space:nowrap;
+  flex:0 0 auto;max-width:64%;overflow:hidden;text-overflow:ellipsis;
   background:rgba(7,8,12,.72);color:#fff;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14);
 }
 .badge.sc{color:#ffd166;border-color:rgba(255,209,102,.35);background:rgba(60,44,10,.62)}
