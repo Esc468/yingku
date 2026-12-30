@@ -297,72 +297,80 @@
       else await v.requestPictureInPicture();
     } catch (e) { CB.toast('该浏览器不支持画中画'); }
   };
-  /* ---------- 全屏：原生全屏 + 伪全屏兜底（iOS / 内嵌浏览器 / 微信） ---------- */
+  /* ---------- 全屏：统一覆盖层铺满视口 + 顺手请求原生全屏（Android 可隐去浏览器栏） ---------- */
   const FS_IN = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
   const FS_OUT = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
-  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
-  const isFs = () => !!fsEl() || stage.classList.contains('pseudo-fs');
+  const nativeFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+  const isFs = () => stage.classList.contains('is-fs');
 
   function paintFs() {
     const on = isFs();
     const ic = $('#icFs');
     if (ic) ic.innerHTML = `<path d="${on ? FS_OUT : FS_IN}"/>`;
-    $('#bFull').title = on ? '退出全屏（F / Esc）' : '全屏（F）';
-    stage.classList.toggle('is-fs', on);
+    const bf = $('#bFull');
+    if (bf) bf.title = on ? '退出全屏（F / Esc）' : '全屏（F）';
     document.body.classList.toggle('fs-lock', on);
   }
-  // 全屏时控制条 3 秒自动淡出，动一下鼠标/手指就回来
+  // 全屏时控制条 3 秒自动淡出；暂停时保持常显
   function pokeCtl(force) {
     stage.classList.remove('idle');
     if (force) stage.classList.add('show');
     clearTimeout(st.hideTimer);
     st.hideTimer = setTimeout(() => {
-      if (isFs() && !v.paused) stage.classList.add('idle');
+      if (isFs() && !v.paused) { stage.classList.add('idle'); }
       stage.classList.remove('show');
     }, 3000);
   }
-  function setPseudo(on) {
-    stage.classList.toggle('pseudo-fs', on);
+  function showCtl() { stage.classList.remove('idle'); stage.classList.add('show'); pokeCtl(true); }
+  function hideCtl() { if (!isFs()) return; stage.classList.remove('show'); stage.classList.add('idle'); }
+
+  function enterFs() {
+    if (isFs()) return;
+    stage.classList.add('is-fs');
+    stage.classList.remove('idle');
     paintFs();
-    pokeCtl(true);
+    showCtl();
+    if (!nativeFs()) {
+      const fn = stage.requestFullscreen || stage.webkitRequestFullscreen || stage.mozRequestFullScreen || stage.msRequestFullscreen;
+      if (fn) {
+        try { const r = fn.call(stage, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+      } else {
+        try {
+          if (!localStorage.getItem('cb_fs_tip')) {
+            localStorage.setItem('cb_fs_tip', '1');
+            CB.toast('已铺满屏幕；想连地址栏一起藏掉：Safari 分享 → 添加到主屏幕');
+          }
+        } catch (e) {}
+      }
+    }
   }
   function exitFs() {
-    if (fsEl()) {
+    stage.classList.remove('is-fs', 'idle', 'show');
+    paintFs();
+    if (nativeFs()) {
       const ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
       try { ex && ex.call(document); } catch (e) {}
     }
     if (v.webkitDisplayingFullscreen) { try { v.webkitExitFullscreen(); } catch (e) {} }
-    if (stage.classList.contains('pseudo-fs')) setPseudo(false);
-    setTimeout(paintFs, 60);
-  }
-  function enterFs() {
-    const el = stage;
-    const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
-    if (!fn) { setPseudo(true); return; }
-    let ret;
-    try { ret = fn.call(el, { navigationUI: 'hide' }); } catch (e) { setPseudo(true); return; }
-    if (ret && typeof ret.then === 'function') {
-      ret.then(() => { paintFs(); pokeCtl(true); }).catch(() => {
-        // iOS 只允许 <video> 全屏：先试视频级全屏，再退伪全屏
-        const vfs = v.webkitEnterFullscreen || v.webkitRequestFullscreen;
-        if (vfs) { try { vfs.call(v); return; } catch (e) {} }
-        setPseudo(true);
-      });
-    } else { paintFs(); pokeCtl(true); }
+    pokeCtl();
   }
   function toggleFs() { isFs() ? exitFs() : enterFs(); }
 
   $('#bFull').onclick = toggleFs;
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(t =>
-    document.addEventListener(t, () => { paintFs(); pokeCtl(true); }));
+    document.addEventListener(t, () => { paintFs(); pokeCtl(); }));
   v.addEventListener('webkitbeginfullscreen', paintFs);
   v.addEventListener('webkitendfullscreen', () => setTimeout(paintFs, 60));
 
-  stage.addEventListener('pointermove', () => pokeCtl());
-  stage.addEventListener('touchstart', () => pokeCtl(), { passive: true });
-  stage.addEventListener('dblclick', e => { if (!e.target.closest('.pctl')) toggleFs(); });
+  stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pokeCtl(); });
+  stage.addEventListener('dblclick', e => { if (!isFs() && !e.target.closest('.pctl')) enterFs(); });
   stage.addEventListener('click', e => {
-    if (e.target.closest('.pctl') || e.target.closest('#err')) return;
+    if (e.target.closest('.pctl') || e.target.closest('#err') || e.target.closest('#bCast') || e.target.closest('#bigPlay')) return;
+    if (isFs()) {
+      if (stage.classList.contains('show') && !stage.classList.contains('idle')) hideCtl();
+      else showCtl();
+      return;
+    }
     pokeCtl();
     toggle();
   });
@@ -620,7 +628,7 @@
       case 'ArrowDown': e.preventDefault(); v.volume = Math.max(0, v.volume - .1); vvol.value = v.volume; syncVolIcon(); break;
       case 'f': case 'F': toggleFs(); break;
       case 'm': v.muted = !v.muted; syncVolIcon(); break;
-      case 'Escape': closeMenus(); if (stage.classList.contains('pseudo-fs')) exitFs(); break;
+      case 'Escape': closeMenus(); if (isFs()) exitFs(); break;
     }
   });
 
