@@ -1,0 +1,6 @@
+# 抓取产物与本地缓存
+.probe/
+__pycache__/
+*.pyc
+.DS_Store
+.tmp-tool-results/
