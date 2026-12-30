@@ -21,6 +21,8 @@ SOURCES = [
     ("guangsu", "https://api.guangsuapi.com/api.php/provide/vod/", "guangsu"),
     ("mdzy",    "https://www.mdzyapi.com/api.php/provide/vod/", "mdzy"),
     ("ffzy",    "https://api.ffzyapi.com/api.php/provide/vod/", "ffzy"),
+    ("baidu",   "https://api.apibdzy.com/api.php/provide/vod/", "baidu"),
+    ("zuid",    "https://api.zuidapi.com/api.php/provide/vod/", "zuid"),
 ]
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -51,11 +53,14 @@ TYPE_ALIAS = {
     "言情总裁": "总裁", "重生民国": "重生",
 }
 
-PAGES = {"movie": 3, "tv": 3, "anime": 3, "show": 2, "drama": 3, "mv": 2}
+PAGES = {"movie": 2, "tv": 2, "anime": 2, "show": 2, "drama": 2, "mv": 2}
 LIMIT = {"latest": 200, "movie": 260, "tv": 200, "anime": 180,
          "show": 100, "drama": 200, "mv": 80}
 EP_CAP = {"show": 40, "anime": 60, "tv": 60, "drama": 100, "movie": 1, "mv": 1}
 KEEP_RATIO = 0.55   # keep old file when new result is < 55% of it
+KEEP_RATIO_TAB = {"mv": 0.25}   # mv is a thin tab, allow replacing a dirty old file
+# per-tab quota for the mixed latest feed, so one fast-updating genre cannot flood it
+LATEST_QUOTA = {"movie": 60, "tv": 55, "anime": 40, "show": 25, "drama": 30, "mv": 20}
 MAX_EP = 120        # max episodes per line
 MAX_LINE = 4        # max lines per title
 DATA_VER = 2        # v2: episodes as [name,url]
@@ -221,7 +226,7 @@ def crawl_source(tag, base, quick=False):
         return [x for x in (slim(v) for v in (d or {}).get("list") or []) if x]
 
     got = {}
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=10) as ex:
         for batch in ex.map(work, tasks):
             for it in batch:
                 got.setdefault(it["_tab"], []).append(it)
@@ -269,8 +274,8 @@ def build(quick=False, out_dir=None):
         result[tab] = items
 
     pool = {}
-    for tab in result:
-        for it in result[tab]:
+    for tab in TABS[1:]:
+        for it in (result.get(tab) or [])[:LATEST_QUOTA.get(tab, 30)]:
             merge(pool, json.loads(json.dumps(it, ensure_ascii=False)))
     result["latest"] = sorted(pool.values(), key=lambda x: x.get("time") or "", reverse=True)
 
@@ -284,8 +289,9 @@ def build(quick=False, out_dir=None):
                 old = int(json.load(open(path, encoding="utf-8")).get("count") or 0)
             except Exception:
                 old = 0
-        if old and len(items) < old * KEEP_RATIO:
-            print(f"[keep] {tab}: new {len(items)} < old {old}*{KEEP_RATIO}, keep old file")
+        kr = KEEP_RATIO_TAB.get(tab, KEEP_RATIO)
+        if old and len(items) < old * kr:
+            print(f"[keep] {tab}: new {len(items)} < old {old}*{kr}, keep old file")
             summary[tab] = old
             continue
         cats = {}
