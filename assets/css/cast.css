@@ -1,0 +1,30 @@
+/* ===== 投屏样式（play.html 单独引入） ===== */
+/* ===== 投屏（贴在播放器右上角，不占按钮行宽度） ===== */
+.cast-chip{
+  position:absolute;right:12px;top:12px;z-index:6;display:inline-flex;align-items:center;gap:6px;
+  height:32px;padding:0 11px;border-radius:99px;font-size:12.5px;font-weight:600;color:#fff;
+  background:rgba(0,0,0,.52);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(8px);
+  opacity:0;transition:opacity .2s,background .2s;
+}
+.pl-stage:hover .cast-chip,.pl-stage.show .cast-chip,.pl-stage.paused .cast-chip,.pl-stage.idle .cast-chip{opacity:1}
+.cast-chip:hover{background:rgba(0,0,0,.72)}
+.cast-chip svg{width:16px;height:16px}
+.cast-chip.on{background:rgba(57,217,138,.94);border-color:transparent;color:#07130d}
+.cast-chip.on svg{stroke:#07130d}
+@media(max-width:760px){.cast-chip{right:10px;top:10px;height:30px;padding:0 10px;font-size:12px;opacity:1}}
+/* 用系统原生控件时隐藏自绘控制条 */
+.pl-stage.native-ctl .pctl{display:none}
+.pl-stage.native-ctl .pbig{display:none}
+/* 弹窗内选项 */
+.cast-c{max-width:480px}
+.cast-list{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}
+.cast-opt{display:flex;align-items:center;gap:11px;width:100%;padding:11px 12px;border-radius:11px;text-align:left;
+  border:1px solid var(--line-2);background:var(--pane);transition:.15s}
+.cast-opt:hover{background:rgba(var(--w),.09)}
+.cast-opt.on{border-color:rgba(57,217,138,.55);background:rgba(57,217,138,.14)}
+.cast-opt i{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:0 0 34px;background:rgba(var(--w),.08)}
+.cast-opt i svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.cast-opt b{display:block;font-size:13.5px;font-weight:600;color:var(--txt)}
+.cast-opt span{display:block;font-size:11.5px;color:var(--txt-3);line-height:1.5;margin-top:2px}
+.cast-note{font-size:12px;color:var(--txt-3);line-height:1.7;margin:0 0 10px}
+.cast-note b{color:var(--txt-2)}
