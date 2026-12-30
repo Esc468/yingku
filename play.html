@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>播放 · 映库 CineBase</title>
+<meta name="theme-color" content="#07080c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff4d67'/%3E%3Cpath d='M7 5h2v14H7zM15 5h2v14h-2zM10 5h4v14h-4z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<div class="pl-top">
+  <div class="pl-stage">
+    <video id="v" controls playsinline preload="metadata"></video>
+    <div class="pl-err" id="err">
+      <b id="errT">播放失败</b>
+      <p id="errP">该视频源可能已失效，或所在 CDN 未开启跨域（CORS），浏览器拒绝加载。可以换线路、复制地址到 VLC 打开，或配置代理后重试。</p>
+      <code id="errU"></code>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px">
+        <button class="btn btn-main" id="errNext">换一条线路</button>
+        <button class="btn btn-ghost" id="errCopy">复制地址</button>
+        <button class="btn btn-ghost" id="errOpen">新窗口打开</button>
+        <button class="btn btn-ghost" id="errProxy">设置代理</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap" style="padding-top:22px">
+  <div class="pl-main">
+    <div>
+      <h1 class="pl-h1" id="t">加载中…</h1>
+      <div class="pl-meta" id="meta"></div>
+      <div class="pl-acts">
+        <button class="btn btn-main" id="btnFav">收藏</button>
+        <button class="btn btn-ghost" id="btnShare">复制本页链接</button>
+        <button class="btn btn-ghost" id="btnPrev">上一集</button>
+        <button class="btn btn-ghost" id="btnNext">下一集</button>
+      </div>
+
+      <div id="srcWrap">
+        <div class="src-bar" id="srcBar"></div>
+        <div class="eps" id="eps"></div>
+      </div>
+    </div>
+
+    <aside class="pl-side">
+      <h4>剧情简介</h4>
+      <p id="blurb">—</p>
+      <h4>影片信息</h4>
+      <div id="info"></div>
+    </aside>
+  </div>
+
+  <section class="blk">
+    <div class="blk-hd"><h2>相关推荐</h2><a class="more" id="relMore" href="list.html">更多同类 →</a></div>
+    <div class="rail" id="rel"></div>
+  </section>
+</main>
+
+<script src="assets/js/core.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" onerror="window.__noHls=1"></script>
+<script src="assets/js/play.js"></script>
+</body>
+</html>

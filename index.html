@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>映库 CineBase · 最新电影电视剧动漫综艺在线看</title>
+<meta name="description" content="映库 CineBase 是一个纯静态影视聚合站：浏览最新上线的电影、电视剧、动漫、综艺、短剧与 MV，即点即看，无需注册。">
+<meta name="theme-color" content="#07080c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff4d67'/%3E%3Cpath d='M7 5h2v14H7zM15 5h2v14h-2zM10 5h4v14h-4z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<div class="hero" id="hero">
+  <div class="hero-bd" id="heroBd"></div>
+  <div class="hero-in">
+    <a class="hero-poster" id="heroPoster" href="#"><img alt="" id="heroImg"></a>
+    <div class="hero-tx">
+      <span class="hero-tag"><b></b>今日上新 · 免注册即点即看</span>
+      <h1 class="hero-t" id="heroTitle">正在加载…</h1>
+      <div class="hero-meta" id="heroMeta"></div>
+      <p class="hero-b" id="heroBlurb"></p>
+      <div class="hero-act">
+        <a class="btn btn-main" id="heroPlay" href="#">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3.5v17a1 1 0 0 0 1.53.85l13-8.5a1 1 0 0 0 0-1.7l-13-8.5A1 1 0 0 0 6 3.5z"/></svg>立即播放</a>
+        <a class="btn btn-ghost" id="heroMore" href="list.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>查看详情</a>
+      </div>
+      <div class="hero-dots" id="heroDots"></div>
+    </div>
+    <aside class="hero-rank">
+      <h5>刚刚更新 <em>LIVE</em></h5>
+      <div id="heroRank"></div>
+    </aside>
+  </div>
+</div>
+
+<main class="wrap" id="main">
+  <section class="blk" id="secHis" hidden>
+    <div class="blk-hd"><h2>继续观看</h2><button class="more" id="clearHis">清空记录</button></div>
+    <div class="rail" id="railHis"></div>
+  </section>
+
+  <section class="blk">
+    <div class="blk-hd"><h2>最新上线</h2><a class="more" href="list.html?tab=latest">全部 200+ →</a></div>
+    <div class="rail" id="railLatest"><div class="skel ld" style="width:158px"></div></div>
+  </section>
+
+  <section class="blk">
+    <div class="blk-hd"><h2>热门电影</h2><a class="more" href="list.html?tab=movie">查看全部 →</a></div>
+    <div class="rail" id="railMovie"></div>
+  </section>
+
+  <section class="blk">
+    <div class="blk-hd"><h2>剧集精选</h2><a class="more" href="list.html?tab=tv">查看全部 →</a></div>
+    <div class="rail" id="railTv"></div>
+  </section>
+
+  <section class="blk">
+    <div class="blk-hd"><h2>动漫番剧</h2><a class="more" href="list.html?tab=anime">查看全部 →</a></div>
+    <div class="rail" id="railAnime"></div>
+  </section>
+
+  <section class="blk">
+    <div class="blk-hd"><h2>综艺现场</h2><a class="more" href="list.html?tab=show">查看全部 →</a></div>
+    <div class="rail" id="railShow"></div>
+  </section>
+
+  <section class="blk">
+    <div class="blk-hd"><h2>短剧速看</h2><a class="more" href="list.html?tab=drama">查看全部 →</a></div>
+    <div class="rail" id="railDrama"></div>
+  </section>
+
+  <section class="blk">
+    <div class="blk-hd"><h2>MV · 音乐现场</h2><a class="more" href="list.html?tab=mv">查看全部 →</a></div>
+    <div class="rail" id="railMv"></div>
+  </section>
+</main>
+
+<script src="assets/js/core.js"></script>
+<script src="assets/js/home.js"></script>
+</body>
+</html>
