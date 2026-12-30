@@ -256,9 +256,10 @@
   $('#bPlay').onclick = toggle;
   $('#bigPlay').onclick = toggle;
   $('#mbPlay').onclick = toggle;
-  $('#bBack').onclick = () => { v.currentTime = Math.max(0, v.currentTime - 10); };
-  $('#bFwd').onclick = () => { v.currentTime = Math.min(v.duration || 1e9, v.currentTime + 10); };
-  $('#bNextEp').onclick = () => go(st.ei + 1);
+  const bPrevEp = $('#bPrevEp');
+  if (bPrevEp) bPrevEp.onclick = () => go(st.ei - 1);
+  const bNextEp = $('#bNextEp');
+  if (bNextEp) bNextEp.onclick = () => go(st.ei + 1);
 
   // 音量
   const vvol = $('#vvol');
@@ -296,15 +297,73 @@
       else await v.requestPictureInPicture();
     } catch (e) { CB.toast('该浏览器不支持画中画'); }
   };
-  const fs = () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else stage.requestFullscreen?.().catch(() => CB.toast('无法进入全屏'));
-  };
-  $('#bFull').onclick = fs;
-  stage.addEventListener('dblclick', e => { if (!e.target.closest('.pctl')) fs(); });
+  /* ---------- 全屏：原生全屏 + 伪全屏兜底（iOS / 内嵌浏览器 / 微信） ---------- */
+  const FS_IN = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
+  const FS_OUT = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const isFs = () => !!fsEl() || stage.classList.contains('pseudo-fs');
+
+  function paintFs() {
+    const on = isFs();
+    const ic = $('#icFs');
+    if (ic) ic.innerHTML = `<path d="${on ? FS_OUT : FS_IN}"/>`;
+    $('#bFull').title = on ? '退出全屏（F / Esc）' : '全屏（F）';
+    stage.classList.toggle('is-fs', on);
+    document.body.classList.toggle('fs-lock', on);
+  }
+  // 全屏时控制条 3 秒自动淡出，动一下鼠标/手指就回来
+  function pokeCtl(force) {
+    stage.classList.remove('idle');
+    if (force) stage.classList.add('show');
+    clearTimeout(st.hideTimer);
+    st.hideTimer = setTimeout(() => {
+      if (isFs() && !v.paused) stage.classList.add('idle');
+      stage.classList.remove('show');
+    }, 3000);
+  }
+  function setPseudo(on) {
+    stage.classList.toggle('pseudo-fs', on);
+    paintFs();
+    pokeCtl(true);
+  }
+  function exitFs() {
+    if (fsEl()) {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+      try { ex && ex.call(document); } catch (e) {}
+    }
+    if (v.webkitDisplayingFullscreen) { try { v.webkitExitFullscreen(); } catch (e) {} }
+    if (stage.classList.contains('pseudo-fs')) setPseudo(false);
+    setTimeout(paintFs, 60);
+  }
+  function enterFs() {
+    const el = stage;
+    const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if (!fn) { setPseudo(true); return; }
+    let ret;
+    try { ret = fn.call(el, { navigationUI: 'hide' }); } catch (e) { setPseudo(true); return; }
+    if (ret && typeof ret.then === 'function') {
+      ret.then(() => { paintFs(); pokeCtl(true); }).catch(() => {
+        // iOS 只允许 <video> 全屏：先试视频级全屏，再退伪全屏
+        const vfs = v.webkitEnterFullscreen || v.webkitRequestFullscreen;
+        if (vfs) { try { vfs.call(v); return; } catch (e) {} }
+        setPseudo(true);
+      });
+    } else { paintFs(); pokeCtl(true); }
+  }
+  function toggleFs() { isFs() ? exitFs() : enterFs(); }
+
+  $('#bFull').onclick = toggleFs;
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(t =>
+    document.addEventListener(t, () => { paintFs(); pokeCtl(true); }));
+  v.addEventListener('webkitbeginfullscreen', paintFs);
+  v.addEventListener('webkitendfullscreen', () => setTimeout(paintFs, 60));
+
+  stage.addEventListener('pointermove', () => pokeCtl());
+  stage.addEventListener('touchstart', () => pokeCtl(), { passive: true });
+  stage.addEventListener('dblclick', e => { if (!e.target.closest('.pctl')) toggleFs(); });
   stage.addEventListener('click', e => {
     if (e.target.closest('.pctl') || e.target.closest('#err')) return;
-    stage.classList.add('show');
+    pokeCtl();
     toggle();
   });
 
@@ -359,7 +418,7 @@
   function renderSrcBar() {
     const bar = $('#srcBar'), list = srcs();
     $('#srcCount').textContent = list.length ? `共 ${list.length} 条线路` : '';
-    if (!list.length) { bar.innerHTML = ''; return; }
+    if (list.length <= 1 && !list.length) { bar.innerHTML = ''; return; }
     bar.innerHTML = list.map((s, i) => {
       const q = CB.qualOf(s);
       return `<button data-i="${i}" class="${i === st.si ? 'on' : ''}">
@@ -396,7 +455,11 @@
       `<button data-i="${i}" class="${i === st.ei ? 'on' : ''}${isSeen(x.n) && i !== st.ei ? ' seen' : ''}" title="${CB.esc(x.n)}">${CB.esc(x.n)}</button>`).join('');
     box.querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.i));
     const on = box.querySelector('button.on');
-    if (on) on.scrollIntoView({ block: 'nearest' });
+    // 只在选集框内部滚动，绝不带着整页跳（避免首屏把播放器顶出视野）
+    if (on && box.scrollHeight > box.clientHeight) {
+      const br = box.getBoundingClientRect(), or = on.getBoundingClientRect();
+      box.scrollTop += (or.top - br.top) - (box.clientHeight - on.offsetHeight) / 2;
+    }
   }
 
   function go(i, keepMode) {
@@ -555,9 +618,9 @@
       case 'ArrowLeft': e.preventDefault(); e.shiftKey ? go(st.ei - 1) : v.currentTime -= 10; break;
       case 'ArrowUp': e.preventDefault(); v.volume = Math.min(1, v.volume + .1); vvol.value = v.volume; syncVolIcon(); break;
       case 'ArrowDown': e.preventDefault(); v.volume = Math.max(0, v.volume - .1); vvol.value = v.volume; syncVolIcon(); break;
-      case 'f': fs(); break;
+      case 'f': case 'F': toggleFs(); break;
       case 'm': v.muted = !v.muted; syncVolIcon(); break;
-      case 'Escape': closeMenus(); break;
+      case 'Escape': closeMenus(); if (stage.classList.contains('pseudo-fs')) exitFs(); break;
     }
   });
 
