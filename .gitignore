@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 .DS_Store
 .tmp-tool-results/
+
+# 本地预览截图与数据种子
+preview/
+.seed/
