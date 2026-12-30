@@ -11,9 +11,12 @@
 <meta name="apple-mobile-web-app-title" content="映库">
 <script>(function(){try{var k=localStorage.getItem('cb_theme');k=k?JSON.parse(k):'night';var ok=['night','black','navy','green','light'];if(ok.indexOf(k)<0)k='night';document.documentElement.dataset.theme=k;var m=document.querySelector('meta[name=theme-color]');if(m)m.content={night:'#0b0d14',black:'#000000',navy:'#0b1732',green:'#132019',light:'#f2f4f9'}[k];}catch(e){}})();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff4d67'/%3E%3Cpath d='M7 5h2v14H7zM15 5h2v14h-2zM10 5h4v14h-4z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icon.svg">
 <link rel="stylesheet" href="assets/css/app.css">
 <link rel="stylesheet" href="assets/css/cast.css">
 <link rel="stylesheet" href="assets/css/player-fs.css">
+<link rel="stylesheet" href="assets/css/fs2.css">
 </head>
 <body>
 
@@ -35,6 +38,13 @@
         <button class="btn btn-ghost btn-sm" id="errOpen">新窗口打开</button>
         <button class="btn btn-ghost btn-sm" id="errProxy">设置代理</button>
       </div>
+    </div>
+
+    <div class="fs-bar" id="fsBar">
+      <span>浏览器地址栏网页关不掉</span>
+      <button class="pri" id="bSysFs">系统全屏</button>
+      <button id="bHome">装到桌面</button>
+      <button class="x" id="bFsBarX" aria-label="关闭">✕</button>
     </div>
 
     <div class="pctl" id="pctl">
@@ -168,9 +178,21 @@
   </div>
 </div>
 
+<div class="modal fs-tip" id="fsTip">
+  <div class="modal-c">
+    <h3>怎么才能真·全屏（连地址栏都没有）</h3>
+    <p>浏览器不允许网页隐藏它自己的地址栏和标签栏，所以手机上只有两条路：</p>
+    <p><b>① 装到桌面（推荐）</b>：点 Safari 的分享按钮 →「添加到主屏幕」→ 从桌面那个「映库」图标打开。这时整块屏幕都是播放器，暂停 / 上一集 / 下一集 / 倍速 / 画质全都在。</p>
+    <p><b>② 系统全屏</b>：点全屏后选「系统全屏」，用手机自带播放器铺满屏幕（地址栏消失），画面上的按键是系统那套（暂停、播放、拖动进度）。</p>
+    <p>安卓 Chrome / 电脑浏览器不用管这些：点全屏就直接连浏览器栏一起收掉。</p>
+    <div class="row"><button class="btn btn-ghost btn-sm" id="fsTipClose">知道了</button></div>
+  </div>
+</div>
+
 <script src="assets/js/core.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" onerror="window.__noHls=1"></script>
 <script src="assets/js/play.js"></script>
+<script src="assets/js/fs.js"></script>
 <script src="assets/js/cast.js"></script>
 </body>
 </html>

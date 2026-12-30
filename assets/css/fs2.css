@@ -1,0 +1,32 @@
+/* ===== 真·全屏补充样式（在 app.css / player-fs.css 之后加载） ===== */
+
+/* 全屏顶部提示条：iOS 浏览器栏关不掉时的两个出口 */
+.fs-bar{
+  position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-10px);
+  display:flex;align-items:center;gap:8px;z-index:9;max-width:calc(100% - 24px);
+  padding:8px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(0,0,0,.66);backdrop-filter:blur(10px) saturate(150%);color:#fff;
+  font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+}
+.pl-stage.is-fs .fs-bar.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.fs-bar span{color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+.fs-bar button{
+  border:0;border-radius:9px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;
+  background:rgba(255,255,255,.16);color:#fff;white-space:nowrap;
+}
+.fs-bar button.pri{background:linear-gradient(120deg,#ff4d67,#ff7a45)}
+.fs-bar button.x{background:transparent;opacity:.6;padding:4px 6px;font-size:13px}
+@media(max-width:760px){
+  .fs-bar{gap:6px;padding:7px 8px;font-size:11.5px}
+  .fs-bar button{font-size:11.5px;padding:6px 9px}
+}
+
+/* 全屏时弹窗要盖在覆盖层之上 */
+body.fs-lock .modal.on{z-index:2147483100}
+
+/* 全屏控制条：一行放满、画质/倍速文字不被截断 */
+.pl-stage.is-fs .prow{flex-wrap:nowrap}
+.pl-stage.is-fs .pbtn.pb-txt span{max-width:none}
+/* 全屏里进度条更容易按 */
+.pl-stage.is-fs .pbar{height:8px}
+.pl-stage.is-fs .pbar .knob{opacity:1}

@@ -1,0 +1,19 @@
+{
+  "name": "映库 CineBase · 在线影视",
+  "short_name": "映库",
+  "description": "在线看电影、电视剧、MV，多线路播放，支持投屏",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d14",
+  "theme_color": "#0b0d14",
+  "icons": [
+    {
+      "src": "assets/img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
