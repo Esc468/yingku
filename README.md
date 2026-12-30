@@ -3,13 +3,13 @@
 > 纯静态影视聚合站：浏览最新上线的 **电影 / 剧集 / 动漫 / 综艺 / 短剧 / MV**，即点即看。
 > 无后端、无数据库，直接部署在 GitHub Pages，数据由 GitHub Actions 定时更新。
 
-**在线地址**：https://esc468.github.io/yingku/
+**仓库**：https://github.com/Esc468/yingku　　**站点**：https://esc468.github.io/yingku/（开启 Pages 后生效）
 
 ## 功能
 
 | 模块 | 说明 |
 | --- | --- |
-| 首页 | 大图轮播推荐、右侧「刚刚更新」榜单、7 个分类横滑片单 |
+| 首页 | 大图轮播推荐（从电影/剧集/动漫/综艺里挑）、右侧「刚刚更新」榜单、7 个分类横滑片单 |
 | 片库 | 分类 / 类型 / 年份 / 地区筛选，最新·评分·名称排序，分页 |
 | 搜索 | 本地索引秒搜（片名、类型、地区、年份），按 `/` 直达搜索框 |
 | 播放页 | HLS(m3u8) 播放、多线路切换、剧集选择、自动连播、断点续播 |
@@ -20,15 +20,16 @@
 
 - 原生 HTML + CSS + JavaScript，**零构建、零依赖**（只有 hls.js 走 CDN）
 - 数据抓取：`scripts/crawl.py`（标准库实现，抓苹果 CMS v10 采集接口）
-- 数据快照：`data/*.json`，站点用 `fetch` 读本地 JSON，因此**不依赖接口 CORS**
+- 数据快照：`data/*.json`（当前约 1090 条、3MB），站点用 `fetch` 读本地 JSON，因此**不依赖接口 CORS**
 - 自动更新 + 部署：`.github/workflows/deploy.yml`，每 6 小时抓一次、提交数据并发布 Pages
 
 ## 部署到 GitHub Pages
 
-1. 把本仓库设为 **Public**（私有仓库用 Pages 需付费套餐）。
-2. `Settings → Pages → Build and deployment → Source` 选择 **GitHub Actions**。
-   `Build & Deploy` 工作流自带 `enablement: true`，多数情况下推上去就会自动开通。
-3. 打开 `https://<你的用户名>.github.io/<仓库名>/`。
+1. 仓库保持 **Public**（私有仓库用 Pages 需付费套餐）。
+2. **首次需要手动开启一次**：打开 `Settings → Pages → Build and deployment`，把 `Source` 选为 **GitHub Actions**。
+   原因：Actions 自带的 `GITHUB_TOKEN` 只有仓库读写权限，没有「创建 Pages 站点」所需的 admin 权限，这一步无法全自动。
+3. 开启后到 `Actions → Build & Deploy → Run workflow` 跑一次（或等下一个整点后的定时任务），1～2 分钟即可访问
+   `https://<你的用户名>.github.io/<仓库名>/`。
 
 ## 更新数据
 
