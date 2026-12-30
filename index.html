@@ -8,7 +8,10 @@
 <meta name="theme-color" content="#0b0d14">
 <script>(function(){try{var k=localStorage.getItem('cb_theme');k=k?JSON.parse(k):'night';var ok=['night','black','navy','green','light'];if(ok.indexOf(k)<0)k='night';document.documentElement.dataset.theme=k;var m=document.querySelector('meta[name=theme-color]');if(m)m.content={night:'#0b0d14',black:'#000000',navy:'#0b1732',green:'#132019',light:'#f2f4f9'}[k];}catch(e){}})();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff4d67'/%3E%3Cpath d='M7 5h2v14H7zM15 5h2v14h-2zM10 5h4v14h-4z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icon.svg">
 <link rel="stylesheet" href="assets/css/app.css">
+<link rel="stylesheet" href="assets/css/cats.css">
 </head>
 <body>
 
@@ -40,6 +43,11 @@
   <section class="blk" id="secHis" hidden>
     <div class="blk-hd"><h2>继续观看</h2><button class="more" id="clearHis">清空记录</button></div>
     <div class="rail" id="railHis"></div>
+  </section>
+
+  <section class="blk" id="secCat">
+    <div class="blk-hd"><h2>按类目逛</h2><a class="more" href="list.html">全部类目 →</a></div>
+    <div class="catbar" id="catBarHome"></div>
   </section>
 
   <section class="blk">
@@ -80,5 +88,6 @@
 
 <script src="assets/js/core.js"></script>
 <script src="assets/js/home.js"></script>
+<script src="assets/js/cats.js"></script>
 </body>
 </html>
