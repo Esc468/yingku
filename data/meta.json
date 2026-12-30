@@ -1,12 +1,26 @@
 {
-  "updated": "2026-12-30 10:03",
+  "updated": "2026-12-30 02:11",
   "tabs": {
-    "latest": { "count": 180 },
-    "movie": { "count": 220 },
-    "tv": { "count": 180 },
-    "anime": { "count": 160 },
-    "show": { "count": 110 },
-    "drama": { "count": 180 },
-    "mv": { "count": 60 }
+    "latest": {
+      "count": 180
+    },
+    "movie": {
+      "count": 220
+    },
+    "tv": {
+      "count": 180
+    },
+    "anime": {
+      "count": 160
+    },
+    "show": {
+      "count": 110
+    },
+    "drama": {
+      "count": 180
+    },
+    "mv": {
+      "count": 60
+    }
   }
 }
